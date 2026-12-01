@@ -5,14 +5,14 @@ import {
   Type, AlignJustify, Hash, Mail, Phone, Link2, Circle, CheckSquare, ChevronDown,
   ToggleLeft, Star, BarChart2, Calendar, Clock, Upload, Image, Pencil, MapPin,
   CreditCard, Lock, FileText, Images, Layers, ShoppingBag, UserRound,
-  Megaphone, HelpCircle, Sparkles, ShieldCheck, BadgeCheck, Truck, Calculator, Building2,
+  Megaphone, HelpCircle, Sparkles, ShieldCheck, BadgeCheck, Truck, Calculator, Building2, GraduationCap, CalendarDays, Users,
 } from 'lucide-react'
 
 /* 'Content' covers the types where the bot is telling rather than asking — a
    statement, a browsable FAQ, an AI answer. They still take a turn in the flow
    and still record something, which is why they are question types and not
    send-only blocks, but grouping them with Text or Choice would bury them. */
-export const QUESTION_CATS = ['All', 'Text', 'Choice', 'Date & Time', 'Media', 'Special', 'Content', 'Interactive']
+export const QUESTION_CATS = ['All', 'Text', 'Choice', 'Date & Time', 'Media', 'Special', 'Content', 'Interactive', 'Education']
 
 export const QUESTION_TYPES = [
   /* Text */
@@ -57,4 +57,8 @@ export const QUESTION_TYPES = [
   { id:'carousel_buttons',cat:'Interactive', icon:Layers,      name:'Carousel with Buttons',  desc:'Swipeable cards, each with its own action button', color:'#0EA5E9' },
   { id:'property_cards',   cat:'Interactive', icon:Building2,   name:'Property Cards',         desc:'Real-estate project cards: photos or video, location, price + GST, Interested / Site visit buttons', color:'#0EA5E9' },
   { id:'catalog',         cat:'Interactive', icon:ShoppingBag, name:'Product Catalog',        desc:'Scrollable grid of products with price & Add to cart', color:'#0EA5E9' },
+  /* Education — schools, colleges and institutes */
+  { id:'school_showcase',  cat:'Education',   icon:GraduationCap, name:'School Showcase',        desc:'Your schools and branches: photos, videos, brochures and documents, with enquiry buttons', color:'#7C3AED' },
+  { id:'school_events',    cat:'Education',   icon:CalendarDays,  name:'Events & Notifications', desc:'Upcoming events to register for, and school notices with attachments', color:'#7C3AED' },
+  { id:'school_admission', cat:'Education',   icon:Users,         name:'Admissions',             desc:'New or existing parent, number of children, then class and date of birth for each', color:'#7C3AED' },
 ]

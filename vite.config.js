@@ -506,13 +506,13 @@ function devMediaApi() {
         if (!m) return next()
         const json = (status, body) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(body)) }
         if (req.method === 'GET' && m[1]) {
-          return handleMediaGet(m[1], req.headers.range, store).then((r) => { res.statusCode = r.status; for (const [k, v] of Object.entries(r.headers)) res.setHeader(k, v); res.end(r.body) }, () => { res.statusCode = 500; res.end() })
+          return handleMediaGet(m[1], req.headers.range, store, new URLSearchParams(m[2] || '').get('download') ?? undefined).then((r) => { res.statusCode = r.status; for (const [k, v] of Object.entries(r.headers)) res.setHeader(k, v); res.end(r.body) }, () => { res.statusCode = 500; res.end() })
         }
         if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' })
         const chunks = []; let size = 0, tooBig = false
         req.on('data', (c) => { size += c.length; if (size > MAX_UPLOAD_BYTES) { tooBig = true; return } chunks.push(c) })
         req.on('end', async () => {
-          if (tooBig) return json(413, { error: 'too_large', message: 'That file is too large. Photos can be up to 8 MB and videos up to 40 MB.' })
+          if (tooBig) return json(413, { error: 'too_large', message: 'That file is too large. Photos can be up to 8 MB, videos up to 40 MB and PDFs up to 15 MB.' })
           try { const r = await handleMediaUpload(new URLSearchParams(m[2] || '').get('bot'), Buffer.concat(chunks), store); json(r.status, r.body) }
           catch (err) { console.error('[media]', err); json(500, { error: 'internal_server_error' }) }
         })

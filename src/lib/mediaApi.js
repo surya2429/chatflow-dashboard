@@ -5,6 +5,8 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
 export const MEDIA_ACCEPT = 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm'
 export const MAX_IMAGE_MB = 8
 export const MAX_VIDEO_MB = 40
+export const MAX_DOCUMENT_MB = 15
+export const DOCUMENT_ACCEPT = 'application/pdf,.pdf'
 const IMAGE = /^image\/(jpeg|png|webp|gif)$/, VIDEO = /^video\/(mp4|webm)$/
 
 /** '' when the file is worth sending; otherwise why not (the server checks again from the file's own bytes). */
@@ -15,10 +17,19 @@ export function checkFile(file) {
   return file.size > limit ? `“${file.name}” is too large. Photos can be up to ${MAX_IMAGE_MB} MB and videos up to ${MAX_VIDEO_MB} MB.` : ''
 }
 
+/** The same for a document: PDF only. */
+export function checkDocument(file) {
+  if (file.type !== 'application/pdf') return `“${file.name}” is not supported. Use a PDF document.`
+  return file.size > MAX_DOCUMENT_MB * 1048576 ? `“${file.name}” is too large. PDFs can be up to ${MAX_DOCUMENT_MB} MB.` : ''
+}
+
+/** Uploads one PDF; resolves to its public link. */
+export const uploadDocument = (botId, file, onProgress) => uploadMedia(botId, file, onProgress, checkDocument)
+
 /** Uploads one file; resolves to its public link. onProgress gets 0–100. */
-export function uploadMedia(botId, file, onProgress) {
+export function uploadMedia(botId, file, onProgress, check = checkFile) {
   return new Promise((resolve, reject) => {
-    const bad = checkFile(file)
+    const bad = check(file)
     if (bad) return reject(new Error(bad))
     if (!botId) return reject(new Error('The bot is still loading. Try again in a moment.'))
     const xhr = new XMLHttpRequest()

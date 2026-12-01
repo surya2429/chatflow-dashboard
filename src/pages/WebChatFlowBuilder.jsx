@@ -22,6 +22,9 @@ import PopupShell, { PopupSection, PopupFooter } from '../components/webchat/Pop
 import PhoneCountrySettings from '../components/webchat/PhoneCountrySettings'
 import CompanyEmailSetting from '../components/webchat/CompanyEmailSetting'
 import PropertyCardsEditor from '../components/webchat/PropertyCardsEditor'
+import SchoolShowcaseEditor from '../components/webchat/education/SchoolShowcaseEditor'
+import EventsEditor from '../components/webchat/education/EventsEditor'
+import AdmissionEditor from '../components/webchat/education/AdmissionEditor'
 import OtpSettings from '../components/webchat/OtpSettings'
 import { DEFAULT_OTP_TEMPLATES, OTP_LEN, OTP_PROMPT, channelOf, maskContact, newOtpCode, otpCfg, pickContact, renderOtp } from '../components/webchat/otp'
 import { dedupeNodeIds, nextNodeId } from '../lib/flowNodeIds'
@@ -378,6 +381,9 @@ const QUESTION_PROMPTS = {
   carousel_buttons:  'Pick an option below',
   catalog:           'Browse our catalog and add something to your cart',
   property_cards:    'Here are a few projects you may like. Tap one to take it further:',
+  school_showcase:   'Here are our schools. Choose one to see photos, videos and brochures:',
+  school_events:     'Here is what is coming up, and our latest notifications:',
+  school_admission:  'Let’s start your admission enquiry:',
   shipment_booking:     "Let's get your courier booked — pickup, delivery and parcel details in one go:",
   shipment_calculation: "Let's work out a shipping estimate — pickup, delivery and parcel details:",
 }
@@ -770,6 +776,9 @@ function FormFieldsEditor({ fields, onChange }) {
   )
 }
 
+// question types whose editor needs more room than the usual popup
+const WIDE_EDITORS = { property_cards: 1100, school_showcase: 1100, school_events: 1100, school_admission: 900 }
+
 function NodeEditModal({ node, onChange, onDelete, onClose, allNodes, subflowOptions, flowTargets }) {
   const def = DEFS[node.type] || { label: node.type, icon: Zap, color: '#0066ff', cat: 'system' }
   const Icon = def.icon
@@ -782,7 +791,7 @@ function NodeEditModal({ node, onChange, onDelete, onClose, allNodes, subflowOpt
   const save = () => { onChange(local); onClose() }
 
   return (
-    <PopupShell icon={Icon} color={catColor} title={def.label} badge={CAT_LABELS[def.cat]} width={def.questionType === 'property_cards' ? 1100 : 680}
+    <PopupShell icon={Icon} color={catColor} title={def.label} badge={CAT_LABELS[def.cat]} width={WIDE_EDITORS[def.questionType] || 680}
       meta={<span className="flex items-center gap-1"><span className="font-mono truncate max-w-[140px]" title={node.id}>{node.id}</span><CopyIdButton id={node.id}/></span>}
       onClose={onClose}
       footer={<PopupFooter onCancel={onClose} onSave={save} onDelete={onDelete}/>}>
@@ -1007,6 +1016,10 @@ function NodeEditModal({ node, onChange, onDelete, onClose, allNodes, subflowOpt
               {def.questionType === 'property_cards' && (
                 <PropertyCardsEditor cards={d.propertyCards || []} onChange={v => set('propertyCards', v)} d={d} set={set} accent={widgetCfg.color} flows={flowTargets} nodeId={node.id}/>
               )}
+
+              {def.questionType === 'school_showcase' && <SchoolShowcaseEditor data={d} set={set} accent={widgetCfg.color} flows={flowTargets} nodeId={node.id}/>}
+              {def.questionType === 'school_events' && <EventsEditor data={d} set={set} accent={widgetCfg.color} flows={flowTargets} nodeId={node.id}/>}
+              {def.questionType === 'school_admission' && <AdmissionEditor data={d} set={set} accent={widgetCfg.color}/>}
 
               {def.questionType === 'faq' && (
                 <FaqItemsEditor items={d.faqItems || []} onChange={v => set('faqItems', v)} d={d} set={set}/>

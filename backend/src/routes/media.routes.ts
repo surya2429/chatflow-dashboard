@@ -23,7 +23,7 @@ mediaRouter.post('/api/webchat-media', async (req: Request, res: Response) => {
 
 mediaRouter.get('/api/webchat-media/:file', async (req: Request, res: Response) => {
   try {
-    const r = await handleGet(String(req.params.file), req.header('range'), mediaRepository)
+    const r = await handleGet(String(req.params.file), req.header('range'), mediaRepository, req.query.download)
     res.status(r.status).set(r.headers).end(r.body)
   } catch (err) {
     logger.error({ err }, 'Media fetch failed')

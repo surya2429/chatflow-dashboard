@@ -20,6 +20,9 @@ import {
   AlignJustify, Grid2x2, Building2,
 } from 'lucide-react'
 import { cardsOf, highlightsOf, mediaOf, safeUrl } from './propertyCards'
+import SchoolShowcaseAnswer from './education/SchoolShowcaseAnswer'
+import EventsAnswer from './education/EventsAnswer'
+import AdmissionAnswer from './education/AdmissionAnswer'
 import { OTP_LEN } from './otp'
 
 /* ── shared style injection (custom keyframes Tailwind can't express) ───── */
@@ -2098,6 +2101,12 @@ export function AnswerControl({ questionType, accent = '#0066ff', dark = false, 
       return <CarouselButtonsAnswer accent={accent} dark={dark} onSubmit={submit}/>
     case 'property_cards':
       return <PropertyCardsAnswer accent={accent} dark={dark} onSubmit={submit} data={nodeData}/>
+    case 'school_showcase':
+      return <SchoolShowcaseAnswer accent={accent} dark={dark} onSubmit={submit} data={nodeData}/>
+    case 'school_events':
+      return <EventsAnswer accent={accent} dark={dark} onSubmit={submit} data={nodeData}/>
+    case 'school_admission':
+      return <AdmissionAnswer accent={accent} dark={dark} onSubmit={submit} data={nodeData}/>
     case 'catalog':
       return <CatalogAnswer accent={accent} dark={dark} onSubmit={submit}/>
     default:

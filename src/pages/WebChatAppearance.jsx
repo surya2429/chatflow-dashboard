@@ -3363,6 +3363,7 @@ const SAMPLE_QUESTIONS = {
   otp: 'Enter the code we just sent you', prechat: 'Before we start, may we have your details?', form: 'Fill in your details',
   carousel: 'Check out our top picks', carousel_buttons: 'Choose an option below',
   catalog: 'Browse our products', property_cards: 'A few projects you may like',
+  school_showcase: 'Choose a school to explore', school_events: 'Upcoming events and notifications', school_admission: 'Let’s start your admission enquiry',
 }
 
 

@@ -153,7 +153,7 @@
 
   var frame = document.createElement('iframe');
   frame.title = 'Chat widget';
-  frame.setAttribute('allow', 'microphone; camera; autoplay; clipboard-write');
+  frame.setAttribute('allow', 'microphone; camera; autoplay; clipboard-write; fullscreen');
   // Transparent so the customer's page shows through the corners the widget
   // rounds off, instead of a white rectangle.
   frame.setAttribute('allowtransparency', 'true');
