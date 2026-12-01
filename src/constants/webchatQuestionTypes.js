@@ -60,5 +60,5 @@ export const QUESTION_TYPES = [
   /* Education — schools, colleges and institutes */
   { id:'school_showcase',  cat:'Education',   icon:GraduationCap, name:'School Showcase',        desc:'Your schools and branches: photos, videos, brochures and documents, with enquiry buttons', color:'#7C3AED' },
   { id:'school_events',    cat:'Education',   icon:CalendarDays,  name:'Events & Notifications', desc:'Upcoming events to register for, and school notices with attachments', color:'#7C3AED' },
-  { id:'school_admission', cat:'Education',   icon:Users,         name:'Admissions',             desc:'New or existing parent, number of children, then class and date of birth for each', color:'#7C3AED' },
+  { id:'school_admission', cat:'Education',   icon:Users,         name:'Admissions',             desc:'New or existing parent, number of children, then name, class and date of birth for each', color:'#7C3AED' },
 ]

@@ -27,7 +27,7 @@ export default function AdmissionEditor({ data: d, set, accent = '#0066ff' }) {
           </div>
           <TextInput label="Classes you take admissions for" area rows={3} value={d.standards} onChange={(v) => set('standards', v)} placeholder={DEFAULT_STANDARDS.join(', ')}
             hint={`Separate with commas. Left empty, the usual list is used. ${standardsOf(d).length} choices now.`} maxLength={600}/>
-          <p className="text-[10.5px] text-slate-500">For each child the parent picks a class and enters the date of birth.</p>
+          <p className="text-[10.5px] text-slate-500">For each child the parent enters the name, picks a class and enters the date of birth.</p>
         </div>
         <div className={box}>
           <TextInput label="Submit button text" value={d.submitLabel} onChange={(v) => set('submitLabel', v)} placeholder="Submit" maxLength={28}/>

@@ -1,5 +1,5 @@
-/* Admissions: is this a new or an existing parent, how many children, and for each child the class sought and the date
-   of birth. The number of child blocks follows the number chosen. Pure. */
+/* Admissions: is this a new or an existing parent, how many children, and for each child the name, the class sought and
+   the date of birth. The number of child blocks follows the number chosen. Pure. */
 import { formatDate, listOf, parseYmd, ymd } from './common.js'
 
 export const DEFAULT_STANDARDS = ['Playgroup', 'Nursery', 'LKG', 'UKG', ...Array.from({ length: 12 }, (_, i) => `Class ${i + 1}`)]
@@ -21,16 +21,19 @@ export const parentTypesOf = (data) => [
   { id: 'existing', label: (data?.existingParentLabel || '').trim() || 'Existing parent' },
 ]
 
-export const blankChild = () => ({ standard: '', dob: '' })
+export const MAX_NAME = 60
+export const blankChild = () => ({ name: '', standard: '', dob: '' })
+const nameOf = (child) => String(child.name || '').trim().replace(/\s+/g, ' ')
 /** Grows or shrinks the list to `count`, keeping what was already typed. */
 export const resizeChildren = (children, count) => Array.from({ length: count }, (_, i) => children[i] || blankChild())
 
 /** The earliest and latest date of birth accepted on `today` ('YYYY-MM-DD'). */
 export const dobRange = (today) => { const p = parseYmd(today); return { min: ymd(new Date(p.y - OLDEST_AGE, p.m - 1, p.d)), max: today } }
 
-/** { standard?, dob? } — what is still wrong with one child's entry. */
+/** { name?, standard?, dob? } — what is still wrong with one child's entry. */
 export function childErrors(child, today, standards = DEFAULT_STANDARDS) {
   const errors = {}
+  if (!/\p{L}/u.test(nameOf(child))) errors.name = 'Enter the child’s name' // any language, but not only digits or signs
   if (!standards.includes(child.standard)) errors.standard = 'Choose the class'
   const { min, max } = dobRange(today)
   if (!child.dob) errors.dob = 'Enter the date of birth'
@@ -40,8 +43,8 @@ export function childErrors(child, today, standards = DEFAULT_STANDARDS) {
   return errors
 }
 
-/** What is recorded as the answer, e.g. "New parent · 2 children · Child 1: Class 1, born 12 Mar 2019 · Child 2: …" */
+/** What is recorded as the answer, e.g. "New parent · 2 children · Child 1: Aarav, Class 1, born 12 Mar 2019 · Child 2: …" */
 export function admissionSummary(parentLabel, children) {
   const n = children.length
-  return [parentLabel, `${n} ${n === 1 ? 'child' : 'children'}`, ...children.map((c, i) => `Child ${i + 1}: ${c.standard}, born ${formatDate(c.dob)}`)].join(' · ')
+  return [parentLabel, `${n} ${n === 1 ? 'child' : 'children'}`, ...children.map((c, i) => `Child ${i + 1}: ${nameOf(c)}, ${c.standard}, born ${formatDate(c.dob)}`)].join(' · ')
 }

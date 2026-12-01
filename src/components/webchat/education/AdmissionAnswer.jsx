@@ -1,10 +1,10 @@
 /* Admissions, as the visitor sees it: new or existing parent, how many children, then one block per child
-   (class and date of birth). */
+   (name, class and date of birth). */
 import { useId, useState } from 'react'
 import clsx from 'clsx'
 import { Check, UserCheck, UserPlus } from 'lucide-react'
 import { ymd } from './common.js'
-import { admissionSummary, childErrors, dobRange, maxChildrenOf, parentTypesOf, resizeChildren, standardsOf } from './admission.js'
+import { MAX_NAME, admissionSummary, childErrors, dobRange, maxChildrenOf, parentTypesOf, resizeChildren, standardsOf } from './admission.js'
 import { MainButton, card, tone } from './ui'
 
 const ICONS = { new: UserPlus, existing: UserCheck }
@@ -24,7 +24,7 @@ export default function AdmissionAnswer({ accent = '#0066ff', dark = false, onSu
   const [children, setChildren] = useState([])
   const [tried, setTried] = useState(false)
   const errors = children.map((c) => childErrors(c, today, standards))
-  const complete = !!parent && children.length > 0 && errors.every((e) => !e.standard && !e.dob)
+  const complete = !!parent && children.length > 0 && errors.every((e) => Object.keys(e).length === 0)
   const update = (i, patch) => setChildren((list) => list.map((c, k) => (k === i ? { ...c, ...patch } : c)))
   const field = (bad) => ({ background: t.fill, border: `1.5px solid ${bad ? '#ef4444' : t.line}`, color: t.ink, colorScheme: dark ? 'dark' : 'light' })
 
@@ -67,13 +67,17 @@ export default function AdmissionAnswer({ accent = '#0066ff', dark = false, onSu
 
       {children.length > 0 && (
         <div className="space-y-1.5">
-          <Step n={3} label="Class and date of birth" t={t} accent={accent}/>
+          <Step n={3} label="Child details" t={t} accent={accent}/>
           {children.map((child, i) => {
             const e = tried ? errors[i] : {}
             return (
               <fieldset key={i} className="rounded-2xl p-2.5 space-y-2 min-w-0" style={card(t)}>
                 <legend className="sr-only">Child {i + 1}</legend>
                 <p aria-hidden="true" className="text-[10px] font-bold uppercase tracking-wide" style={{ color: accent }}>Child {i + 1}</p>
+                <label htmlFor={`${uid}-name-${i}`} className="block text-[10px] font-semibold space-y-0.5" style={{ color: t.soft }}>Child’s name
+                  <input id={`${uid}-name-${i}`} value={child.name} maxLength={MAX_NAME} placeholder="Full name" autoComplete="off" onChange={(ev) => update(i, { name: ev.target.value })} aria-invalid={!!e.name}
+                    className="w-full h-9 rounded-lg px-2 text-[11.5px] font-medium outline-none" style={field(e.name)}/>
+                </label>
                 <div className="grid grid-cols-2 gap-2">
                   <label htmlFor={`${uid}-class-${i}`} className="block text-[10px] font-semibold space-y-0.5 min-w-0" style={{ color: t.soft }}>Admission to
                     <select id={`${uid}-class-${i}`} value={child.standard} onChange={(ev) => update(i, { standard: ev.target.value })} aria-invalid={!!e.standard}
@@ -87,7 +91,7 @@ export default function AdmissionAnswer({ accent = '#0066ff', dark = false, onSu
                       className="w-full h-9 rounded-lg px-2 text-[11.5px] font-medium outline-none" style={field(e.dob)}/>
                   </label>
                 </div>
-                {(e.standard || e.dob) && <p role="alert" className="text-[10.5px] text-red-500">{[e.standard, e.dob].filter(Boolean).join('. ')}.</p>}
+                {(e.name || e.standard || e.dob) && <p role="alert" className="text-[10.5px] text-red-500">{[e.name, e.standard, e.dob].filter(Boolean).join('. ')}.</p>}
               </fieldset>
             )
           })}
