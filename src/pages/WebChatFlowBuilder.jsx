@@ -11,7 +11,7 @@ import {
   AlertCircle, ExternalLink, Clock, GitBranch, Shuffle, Link2, Zap, Maximize2, ZoomIn, ZoomOut,
   Globe, LogOut, Star, UserPlus, PhoneForwarded, BookOpen, Eye, RotateCcw,
   Calendar, MapPin, CreditCard, Pencil, Upload, CornerDownRight, Workflow, Crown,
-  Sparkles, UserCheck,
+  Sparkles, UserCheck, GraduationCap,
 } from 'lucide-react'
 import { NativeSelect } from '../components/Select'
 import { QUESTION_TYPES as WEBCHAT_QUESTION_TYPES } from '../constants/webchatQuestionTypes'
@@ -25,6 +25,8 @@ import PropertyCardsEditor from '../components/webchat/PropertyCardsEditor'
 import SchoolShowcaseEditor from '../components/webchat/education/SchoolShowcaseEditor'
 import EventsEditor from '../components/webchat/education/EventsEditor'
 import AdmissionEditor from '../components/webchat/education/AdmissionEditor'
+import { buildSchoolBot } from '../components/webchat/education/schoolBot'
+import { ymd } from '../components/webchat/education/common'
 import OtpSettings from '../components/webchat/OtpSettings'
 import { DEFAULT_OTP_TEMPLATES, OTP_LEN, OTP_PROMPT, channelOf, maskContact, newOtpCode, otpCfg, pickContact, renderOtp } from '../components/webchat/otp'
 import { dedupeNodeIds, nextNodeId } from '../lib/flowNodeIds'
@@ -2499,6 +2501,14 @@ export default function WebChatFlowBuilder() {
     setFlows(fs => [...fs, nf])
     setEditingId(id)
   }
+  // the ready-made school chatbot, added beside what is already there (nothing is replaced) and opened to try
+  function addSchoolBot() {
+    const id = `school_${Date.now()}`
+    const copies = flows.filter(f => f.name.startsWith('School Chatbot')).length
+    const bot = buildSchoolBot(id, ymd(new Date()))
+    setFlows(fs => [...fs, copies ? { ...bot, name: `${bot.name} ${copies + 1}` } : bot])
+    setPreviewingId(id)
+  }
   function saveGraph({ name, graph }) {
     setFlows(fs => fs.map(f => f.id === editingId ? { ...f, name, graph, active: true } : f))
   }
@@ -2534,7 +2544,10 @@ export default function WebChatFlowBuilder() {
             <p className="text-[12px] font-bold text-slate-700">Subflows</p>
             <p className="text-[11px] text-slate-400">Reusable pieces of logic, called from the Main Flow (or each other) via "Go to Subflow" — free to create as many as this bot needs.</p>
           </div>
-          <button onClick={createSubflow} className="btn-primary flex-shrink-0"><Plus size={13}/> Create Subflow</button>
+          <div className="flex gap-2 flex-shrink-0">
+            <button onClick={addSchoolBot} className="btn-secondary" title="A ready-made chatbot with every school question type"><GraduationCap size={13}/> Add school chatbot</button>
+            <button onClick={createSubflow} className="btn-primary"><Plus size={13}/> Create Subflow</button>
+          </div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3">
           {subflows.map(f => (

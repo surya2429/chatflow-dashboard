@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { formatDate, listOf, parseYmd, safeUrl, videoOf, ymd } from '../../src/components/webchat/education/common.js'
 import { DEFAULT_SCHOOLS, MAX_PHOTOS, citiesOf, documentsOf, filterSchools, mapHrefOf, newDocument, newSchool, photosOf, placeOf, schoolProblems, schoolsOf, titleOf, videosOf } from '../../src/components/webchat/education/showcase.js'
 import { contentOf, eventAnswer, eventProblems, newEvent, newNotice, noticeProblems } from '../../src/components/webchat/education/events.js'
+import { buildSchoolBot } from '../../src/components/webchat/education/schoolBot.js'
 import { DEFAULT_STANDARDS, admissionSummary, childErrors, dobRange, maxChildrenOf, parentTypesOf, resizeChildren, standardsOf } from '../../src/components/webchat/education/admission.js'
 
 // links: only http(s) is ever followed
@@ -59,4 +60,27 @@ for (const [dob, re] of [['2026-06-16', /future/], ['1990-01-01', /year/], ['202
 assert.deepEqual(childErrors({ standard: 'LKG', dob: today }, today), {}); assert.deepEqual(childErrors({ standard: 'LKG', dob: '2001-06-15' }, today), {})
 assert.equal(admissionSummary('New parent', [{ standard: 'Class 1', dob: '2019-03-12' }, { standard: 'UKG', dob: '2021-01-04' }]), 'New parent · 2 children · Child 1: Class 1, born 12 Mar 2019 · Child 2: UKG, born 4 Jan 2021')
 assert.match(admissionSummary('Existing parent', [{ standard: 'LKG', dob: '2021-04-01' }]), /^Existing parent · 1 child · /)
+// the ready-made school chatbot
+const bot = buildSchoolBot('school_1', today)
+const { nodes, edges } = bot.graph, byId = new Map(nodes.map(n => [n.id, n]))
+assert.equal(byId.size, nodes.length, 'unique node ids'); assert.ok(nodes.length <= 60)
+for (const type of ['ask_school_showcase', 'ask_school_events', 'ask_school_admission']) assert.ok(nodes.some(n => n.type === type), type)
+for (const e of edges) assert.ok(byId.has(e.fromId) && byId.has(e.toId), `${e.fromId} -> ${e.toId}`)
+for (const n of nodes) {   // no dead ends: every way out of a step leads somewhere
+  if (['end', 'jump', 'live_chat'].includes(n.type)) continue
+  const ports = n.type === 'quick_replies' ? n.data.buttons.length : 1
+  for (let p = 0; p < ports; p++) assert.equal(edges.filter(e => e.fromId === n.id && e.fromPort === p).length, 1, `${n.id} port ${p}`)
+}
+const showcase = byId.get('schools').data.schools, evs = byId.get('events').data.events
+const jumps = [...showcase.flatMap(s => [s.enquiryJump, s.visitJump]), ...evs.map(e => e.registerJump)]
+assert.ok(jumps.length && jumps.every(j => j.flowId === 'school_1' && byId.has(j.nodeId)), 'button jumps land on a step of this flow')
+assert.equal(showcase[0].enquiryJump.nodeId, 'admission'); assert.equal(showcase[0].visitJump.nodeId, 'visit_slot')
+assert.equal(DEFAULT_SCHOOLS[0].enquiryJump, null, 'the shared samples are not changed')
+const reached = new Set(['start']), queue = ['start']
+while (queue.length) {
+  const n = byId.get(queue.pop())
+  const next = [...edges.filter(e => e.fromId === n.id).map(e => e.toId), n.data.targetNodeId, ...(n.data.schools || []).flatMap(s => [s.enquiryJump?.nodeId, s.visitJump?.nodeId]), ...(n.data.events || []).map(e => e.registerJump?.nodeId)]
+  for (const id of next) if (id && !reached.has(id)) { reached.add(id); queue.push(id) }
+}
+assert.equal(reached.size, nodes.length, `unreachable: ${nodes.filter(n => !reached.has(n.id)).map(n => n.id)}`)
 console.log('education: ok')
