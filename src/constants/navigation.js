@@ -48,7 +48,7 @@ export const COMMON_NAV_ITEMS = [
 /** Common-nav item ids to hide while a given product is active — e.g. Voice Bot has no Instagram or Website Chat equivalent. */
 export const PRODUCT_HIDDEN_COMMON_IDS = {
   instagram: ['voice'],
-  webchat: ['voice'],
+  webchat: ['voice', 'fb-catalog'],   // the Facebook catalog is WhatsApp shopping, not part of the website chat
 }
 
 /** Flat list of every nav item across every product — used by role-based access checks that don't care which product is active. */
