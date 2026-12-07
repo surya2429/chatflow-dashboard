@@ -76,6 +76,27 @@ descriptions. The ones that come from Meta specifically:
 | `WA_APP_SECRET` | App Dashboard → Settings → Basic → App Secret |
 | `WA_WEBHOOK_VERIFY_TOKEN` | You choose this — any long random string, entered identically in the dashboard's webhook config |
 
+## Dashboard accounts
+
+Changing a bot needs a signed-in user of the client that owns it. Installed widgets read `/api/bots/:botNumber/config`
+and `/events` without signing in, and get the config without webhook URLs, agent / CRM notes and AI instructions.
+
+To set up a deployment:
+
+1. Set `DASHBOARD_SESSION_SECRET` (32+ random characters). Without it nobody can sign in and no bot can be changed.
+2. Run `npm run migrate`.
+3. Create accounts (run again with the same email to reset a password):
+
+```bash
+ACCOUNT_PASSWORD='...' npm run account -- owner@shop.com "Owner Name" --client 00000000-0000-0000-0000-000000000001
+ACCOUNT_PASSWORD='...' npm run account -- other@shop.com "Other Owner" --company "Other Shop"
+```
+
+The first form gives an account the bots that existed before accounts did; the second starts a new client.
+There is no self sign-up or email password reset. In local dev the demo sign-ins work as accounts.
+
+Check: `npx tsx scripts/botConfigAuth.check.ts`
+
 ## Meta App Dashboard configuration
 
 1. **Create/select the app** — [developers.facebook.com/apps](https://developers.facebook.com/apps) →

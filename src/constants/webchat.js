@@ -37,6 +37,15 @@ function setBotId(next) {
   listeners.forEach((fn) => fn())
 }
 
+/** Called on every sign-in and sign-out: the next account has a different bot. */
+export function resetBotId() {
+  inFlight = null
+  loaded = false
+  if (botId === PLACEHOLDER) return
+  botId = PLACEHOLDER
+  listeners.forEach((fn) => fn())
+}
+
 /** Current value — the placeholder until the API has answered. */
 export function getBotId() {
   return botId
@@ -47,7 +56,7 @@ export function isBotIdLoaded() {
 }
 
 /**
- * Fetches this workspace's bot once per page load. Safe to call from several
+ * Fetches the signed-in account's bot once per sign-in. Safe to call from several
  * places: concurrent callers share the one in-flight request.
  *
  * On failure the id stays the placeholder rather than falling back to a made-up

@@ -5,6 +5,7 @@ import { webhookRouter } from './routes/webhook.routes.js'
 import { healthRouter } from './routes/health.routes.js'
 import { instagramRouter } from './routes/instagram.routes.js'
 import { botsRouter } from './routes/bots.routes.js'
+import { authRouter } from './routes/auth.routes.js'
 import { billingRouter } from './routes/billing.routes.js'
 import { whatsappReportsRouter } from './routes/whatsappReports.routes.js'
 import { messageLinksRouter } from './routes/messageLinks.routes.js'
@@ -53,7 +54,7 @@ export function createApp(): Express {
   app.use('/api', (req: Request, res: Response, next: NextFunction) => {
     res.setHeader('Access-Control-Allow-Origin', req.headers.origin ?? '*')
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS')
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type,X-Workspace-Id')
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type,X-Workspace-Id,Authorization')
     if (req.method === 'OPTIONS') { res.sendStatus(204); return }
     next()
   })
@@ -61,6 +62,7 @@ export function createApp(): Express {
   app.use(healthRouter)
   app.use(webhookRouter)
   app.use('/api', instagramRouter)
+  app.use('/api', authRouter)
   app.use('/api', botsRouter)
   app.use('/api', billingRouter)
   app.use('/api', whatsappReportsRouter)

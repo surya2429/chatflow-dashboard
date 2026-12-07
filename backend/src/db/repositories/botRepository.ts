@@ -65,22 +65,7 @@ export const botRepository = {
   },
 
   /**
-   * The bot the dashboard is currently configuring.
-   *
-   * Stands in for a session-scoped lookup until this backend has auth —
-   * mirrors instagramAccountRepository.findActive(), which resolves "the
-   * workspace's connected account" the same way. Once requests carry a client,
-   * this becomes listForClient(...)[0] or an explicit selection.
-   */
-  async findCurrent(): Promise<Bot | null> {
-    const rows = await query<Bot>(
-      `SELECT * FROM bots WHERE archived_at IS NULL ORDER BY bot_number DESC LIMIT 1`,
-    )
-    return rows[0] ?? null
-  },
-
-  /**
-   * The current bot, creating one if the workspace has none.
+   * The client's current bot, creating one if it has none.
    *
    * The install snippet needs a real id at all times — a dashboard that shows
    * a placeholder until someone remembers to press "create bot" hands out
@@ -91,10 +76,11 @@ export const botRepository = {
    * only concurrent first-provisions contend; every later call takes the
    * SELECT path and returns before reaching it. Released with the transaction.
    */
-  async findOrCreateCurrent(defaultClientId: string, botName: string): Promise<Bot> {
+  async findOrCreateCurrent(clientId: string, botName: string): Promise<Bot> {
     return withTransaction(async (client) => {
       const existing = await client.query<Bot>(
-        `SELECT * FROM bots WHERE archived_at IS NULL ORDER BY bot_number DESC LIMIT 1`,
+        `SELECT * FROM bots WHERE client_id = $1 AND archived_at IS NULL ORDER BY bot_number DESC LIMIT 1`,
+        [clientId],
       )
       if (existing.rows[0]) return existing.rows[0]
 
@@ -102,17 +88,18 @@ export const botRepository = {
 
       // Re-check: another transaction may have provisioned while we waited.
       const recheck = await client.query<Bot>(
-        `SELECT * FROM bots WHERE archived_at IS NULL ORDER BY bot_number DESC LIMIT 1`,
+        `SELECT * FROM bots WHERE client_id = $1 AND archived_at IS NULL ORDER BY bot_number DESC LIMIT 1`,
+        [clientId],
       )
       if (recheck.rows[0]) return recheck.rows[0]
 
       await client.query(
         `INSERT INTO clients (id, name) VALUES ($1, 'Default workspace') ON CONFLICT (id) DO NOTHING`,
-        [defaultClientId],
+        [clientId],
       )
       const created = await client.query<Bot>(
         `INSERT INTO bots (client_id, name, channel) VALUES ($1, $2, 'webchat') RETURNING *`,
-        [defaultClientId, botName],
+        [clientId, botName],
       )
       const bot = created.rows[0]
       if (!bot) throw new Error('Failed to provision bot')

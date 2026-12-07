@@ -58,10 +58,10 @@ function ExternalRedirect({ to }) {
 
 function AppRoutes() {
   const { isAuthenticated } = useAuth()
-  // Fetch the database-assigned bot id once per page load. Every surface that
+  // Fetch the database-assigned bot id once signed in. Every surface that
   // shows it (install snippet, landing URL, Analytics) subscribes via
   // useBotId() and re-renders when it arrives.
-  useEffect(() => { loadBotId() }, [])
+  useEffect(() => { if (isAuthenticated) loadBotId() }, [isAuthenticated])
   return (
     <Routes>
       <Route

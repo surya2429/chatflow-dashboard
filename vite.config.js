@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 // The SAME billing code the production API runs (backend/src/billing), backed by a
@@ -16,6 +17,9 @@ import { handleAiRequest } from './backend/src/ai/aiAssistant.ts'
 import { createRuntime } from './backend/src/ctwa/runtime.ts'
 import { createCatalogRuntime } from './backend/src/catalog/runtime.ts'
 import { handleGet as handleMediaGet, handleUpload as handleMediaUpload, MAX_UPLOAD_BYTES } from './backend/src/media/media.ts'
+import { bearerToken, publicConfig, signIn, userFromHeader } from './backend/src/auth/clientAuth.ts'
+import { hashPassword } from './backend/src/billing/admin.ts'
+import { DEMO_USERS } from './src/constants/demoUsers.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -77,7 +81,7 @@ function allocateBot(name, channel = 'webchat') {
 const configStreams = new Map()
 
 function writeConfigEvent(res, version, config) {
-  res.write(`id: ${version}\nevent: config\ndata: ${JSON.stringify({ version, config })}\n\n`)
+  res.write(`id: ${version}\nevent: config\ndata: ${JSON.stringify({ version, config: publicConfig(config) })}\n\n`)
 }
 
 function broadcastConfig(botNumber, version, config) {
@@ -98,13 +102,24 @@ function readBody(req) {
   })
 }
 
+/* Dev accounts are the demo sign-ins, all of one client. Sessions end when the dev server restarts. */
+const DEV_CLIENT_ID = '00000000-0000-0000-0000-000000000001'
+const DEV_SESSION_SECRET = randomBytes(32).toString('hex')
+const devClientOf = (bot) => bot.clientId || DEV_CLIENT_ID
+
+async function findDevUser(email) {
+  const u = DEMO_USERS.find((d) => d.email.toLowerCase() === email)
+  return u ? { email, name: u.name, clientId: DEV_CLIENT_ID, company: u.workspace.name, passwordHash: await hashPassword(u.password) } : null
+}
+
 function devBotsApi() {
   return {
     name: 'dev-bots-api',
     apply: 'serve',
     configureServer(server) {
-      server.middlewares.use((req, res, next) => {
-        if (!req.url?.startsWith('/api/bots')) return next()
+      server.middlewares.use(async (req, res, next) => {
+        const isLogin = req.url?.split('?')[0] === '/api/auth/login' && req.method === 'POST'
+        if (!isLogin && !req.url?.startsWith('/api/bots')) return next()
 
         const send = (status, body) => {
           res.statusCode = status
@@ -113,14 +128,23 @@ function devBotsApi() {
         }
         const path = req.url.split('?')[0]
 
+        if (isLogin) {
+          const r = await signIn(findDevUser, DEV_SESSION_SECRET, await readBody(req))
+          return send(r.status, r.body)
+        }
+        const user = await userFromHeader(findDevUser, DEV_SESSION_SECRET, req.headers.authorization)
+        const signInRequired = () => send(401, { error: 'sign_in_required' })
+
         // Provisions on first ask, exactly like findOrCreateCurrent() does.
         if (path === '/api/bots/current' && req.method === 'GET') {
+          if (!user) return signInRequired()
           const state = readSequence()
           const bot = state.bots[state.bots.length - 1] ?? allocateBot('Support Bot')
           return send(200, bot)
         }
 
         if (path === '/api/bots' && req.method === 'POST') {
+          if (!user) return signInRequired()
           let body = ''
           req.on('data', (chunk) => { body += chunk })
           req.on('end', () => {
@@ -134,7 +158,7 @@ function devBotsApi() {
         const match = path.match(/^\/api\/bots\/(\d+)$/)
         if (match && req.method === 'GET') {
           const bot = readSequence().bots.find((b) => b.botNumber === match[1])
-          return bot ? send(200, bot) : send(404, { error: 'bot_not_found' })
+          return bot ? send(200, { ...bot, config: publicConfig(bot.config) }) : send(404, { error: 'bot_not_found' })
         }
 
         // ── Live config: read, write, stream ──────────────────────────────
@@ -145,11 +169,15 @@ function devBotsApi() {
           const bot = state.bots.find((b) => b.botNumber === botNumber)
           if (!bot) return send(404, { error: 'bot_not_found' })
 
+          const presented = bearerToken(req.headers.authorization)
+          if ((presented || req.method === 'PATCH') && !user) return signInRequired()
+          if (user && devClientOf(bot) !== user.clientId) return send(403, { error: 'not_your_bot' })
+
           if (req.method === 'GET') {
             return send(200, {
               botNumber,
               version: bot.configVersion || 1,
-              config: bot.config || {},
+              config: user ? bot.config || {} : publicConfig(bot.config),
             })
           }
           if (req.method === 'PATCH') {

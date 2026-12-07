@@ -19,6 +19,7 @@
  * change network, and offices behind proxies that cut idle connections.
  */
 import { useEffect, useRef, useState } from 'react'
+import { authHeaders } from './session'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
 
@@ -36,8 +37,15 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
 export const SECTION_APPEARANCE = 'appearance'
 export const SECTION_FLOWS = 'flows'
 
-export async function fetchConfig(botId) {
-  const res = await fetch(`${API_BASE_URL}/bots/${encodeURIComponent(botId)}/config`)
+/** Window event: the server refused a save because the session is missing, expired or not the bot's owner. */
+export const SAVE_REFUSED = 'cf:save-refused'
+
+/**
+ * Without headers this is the public copy a widget sees. The builder passes its session to get the full one,
+ * which it must: saving back the public copy would erase the private fields.
+ */
+export async function fetchConfig(botId, headers) {
+  const res = await fetch(`${API_BASE_URL}/bots/${encodeURIComponent(botId)}/config`, { headers })
   if (!res.ok) throw new Error(`config fetch failed (${res.status})`)
   return res.json() // { botNumber, version, config }
 }
@@ -49,9 +57,10 @@ export async function fetchConfig(botId) {
 export async function saveConfig(botId, patch) {
   const res = await fetch(`${API_BASE_URL}/bots/${encodeURIComponent(botId)}/config`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify(patch),
   })
+  if (res.status === 401 || res.status === 403) window.dispatchEvent(new Event(SAVE_REFUSED))
   if (!res.ok) throw new Error(`config save failed (${res.status})`)
   return res.json()
 }
@@ -172,7 +181,7 @@ export function useLoadSection(botId, sectionKey, onLoad) {
   useEffect(() => {
     if (!usable(botId)) return undefined
     let cancelled = false
-    fetchConfig(botId)
+    fetchConfig(botId, authHeaders())
       .then(({ config }) => {
         const section = config?.[sectionKey]
         if (cancelled || section == null) return

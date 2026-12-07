@@ -1,5 +1,6 @@
 import { Redis } from 'ioredis'
 import type { Response } from 'express'
+import { publicConfig } from '../auth/clientAuth.js'
 import { env } from '../config/env.js'
 import { logger } from '../config/logger.js'
 
@@ -62,7 +63,7 @@ function ensureRedis(): { publisher: Redis } {
 function write(res: Response, event: ConfigEvent) {
   res.write(`id: ${event.version}\n`)
   res.write('event: config\n')
-  res.write(`data: ${JSON.stringify({ version: event.version, config: event.config })}\n\n`)
+  res.write(`data: ${JSON.stringify({ version: event.version, config: publicConfig(event.config) })}\n\n`)
 }
 
 function deliver(event: ConfigEvent) {

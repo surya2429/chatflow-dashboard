@@ -46,6 +46,10 @@ const EnvSchema = z.object({
   AGENT_API_URL: z.string().url().optional(),
   AGENT_API_INTERNAL_KEY: z.string().min(24).optional(),
 
+  // ── Dashboard sign-in (src/auth) ─────────────────────────────────────────
+  // Signs customers' sessions. Unset = nobody can sign in, so no bot can be changed.
+  DASHBOARD_SESSION_SECRET: z.string().min(32).optional(),
+
   // ── Razorpay billing (src/billing) ───────────────────────────────────────
   // Optional so the API still boots without them; /api/billing then reports
   // "not configured". The SECRET never leaves the server.

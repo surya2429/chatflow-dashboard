@@ -16,6 +16,7 @@
     "migrate": "node-pg-migrate up -m migrations -j sql",
     "migrate:down": "node-pg-migrate down -m migrations -j sql",
     "typecheck": "tsc --noEmit",
+    "account": "tsx scripts/create-account.ts",
     "lint": "eslint src --ext .ts"
   },
   "dependencies": {

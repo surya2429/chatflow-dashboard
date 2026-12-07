@@ -1,6 +1,9 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { ALL_NAV_ITEMS } from '../constants/navigation'
 import { setBillingWorkspace } from '../lib/billingApi'
+import { setSessionToken, signInToServer } from '../lib/session'
+import { resetBotId } from '../constants/webchat'
+import { DEMO_USERS } from '../constants/demoUsers'
 
 const AuthContext = createContext(null)
 
@@ -20,46 +23,25 @@ const ROLE_NAV = {
   ],
 }
 
-export const DEMO_USERS = [
-  {
-    role:     'admin',
-    roleLabel:'Admin',
-    name:     'Deepak Kumar',
-    email:    'admin@acmecorp.com',
-    phone:    '9876543210',
-    password: 'admin123',
-    initials: 'DK',
-    color:    '#0066ff',
-    desc:     'Full platform access — manage bots, analytics, billing & team',
-    // Where the business is based — used to pre-fill billing details (street and PIN are still asked).
-    workspace:{ name: 'Acme Corp', plan: 'Pro', city: 'Mumbai', stateCode: '27' },
-    creditBalance: 4250,
-  },
-  {
-    role:     'supervisor',
-    roleLabel:'Supervisor',
-    name:     'Priya Das',
-    email:    'priya@acmecorp.com',
-    password: 'super123',
-    initials: 'PD',
-    color:    '#8B5CF6',
-    desc:     'Team oversight — analytics, broadcasts & conversation management',
-    workspace:{ name: 'Acme Corp', plan: 'Pro' },
-    creditBalance: 0,
-  },
-  {
-    role:     'agent',
-    roleLabel:'Agent',
-    name:     'Rahul Mehta',
-    email:    'rahul@acmecorp.com',
-    password: 'agent123',
-    initials: 'RM',
-    color:    '#22C55E',
-    desc:     'Handle conversations & manage contacts',
-    workspace:{ name: 'Acme Corp', plan: 'Pro' },
-    creditBalance: 0,
-  },
-]
+export { DEMO_USERS }
+
+/* A signed-in customer account, shaped like the other users of the dashboard. */
+function accountUser({ email, name, company }) {
+  return {
+    role: 'admin', roleLabel: 'Admin', name, email,
+    initials: name.split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase(),
+    color: '#0066ff', workspace: { name: company, plan: 'Free' }, creditBalance: 0,
+  }
+}
+
+/* The widget builder keeps a draft in this browser and publishes it. Another client's draft must not reach this one's bot. */
+function forgetOtherClientsDraft(clientId) {
+  try {
+    const last = localStorage.getItem('cf_draft_client')
+    if (last && last !== clientId) localStorage.removeItem('cf_webchat_widget_cfg') // WIDGET_CFG_STORAGE_KEY
+    localStorage.setItem('cf_draft_client', clientId)
+  } catch { /* storage unavailable — there is no draft either */ }
+}
 
 const PRESENCE_KEY = 'chatflow_presence_v1'
 export const PRESENCE_STATES = ['online', 'away', 'offline']
@@ -81,24 +63,35 @@ export function AuthProvider({ children }) {
       : ALL_NAV_ITEMS.filter(item => ROLE_NAV[currentUser.role].includes(item.id))
     : []
 
-  function login(email, password) {
-    const found = DEMO_USERS.find(
+  /* The token is what lets this sign-in change bots; the bot id belongs to whoever is signed in. */
+  function startSession(token) {
+    setSessionToken(token)
+    resetBotId()
+  }
+
+  async function login(email, password) {
+    const demo = DEMO_USERS.find(
       u => u.email.toLowerCase() === email.toLowerCase() && u.password === password
     )
-    if (!found) return { ok: false, error: 'Invalid email or password.' }
+    const server = await signInToServer(email, password)
+    if (!server.token && !demo) return { ok: false, error: server.error }
+    if (server.token) forgetOtherClientsDraft(server.user.clientId)
+    startSession(server.token)
     setBillingWorkspace('default')
-    setCurrentUser(found)
+    setCurrentUser(demo ?? accountUser(server.user))
     return { ok: true }
   }
 
   /* Also how SmatBot staff open a customer's dashboard from the admin console: that user
      carries the customer's workspaceId (billing then answers for them) and impersonatedBy. */
   function loginAs(user) {
+    startSession(null)
     setBillingWorkspace(user.workspaceId)
     setCurrentUser(user)
   }
 
   function logout() {
+    startSession(null)
     setBillingWorkspace('default')
     setCurrentUser(null)
   }

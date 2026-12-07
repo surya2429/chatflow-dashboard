@@ -1,18 +1,18 @@
-import { Router } from 'express'
+import { Router, type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod'
+import { bearerToken, publicConfig, type ClientUser } from '../auth/clientAuth.js'
 import { logger } from '../config/logger.js'
 import { botRepository } from '../db/repositories/botRepository.js'
 import { addSubscriber, publishConfigChange } from '../services/botConfigStream.js'
+import { requireClient } from './auth.routes.js'
 
 export const botsRouter = Router()
 
-/* Until requests carry an authenticated client, a single workspace stands in
-   for one — same assumption instagram.routes.ts already makes. */
-const DEFAULT_CLIENT_ID = '00000000-0000-0000-0000-000000000001'
+/* Anything that changes a bot, or lists an account's bots, needs a signed-in user of the owning client.
+   What an installed widget reads stays public, minus the private fields (publicConfig). */
 const DEFAULT_BOT_NAME = 'Support Bot'
 
 const createBotSchema = z.object({
-  clientId: z.string().uuid(),
   name: z.string().trim().min(1).max(256),
   channel: z.string().trim().max(32).optional(),
 })
@@ -23,13 +23,13 @@ const createBotSchema = z.object({
 const botNumberSchema = z.string().regex(/^\d{1,18}$/)
 
 /**
- * POST /api/bots — create a bot for a client.
+ * POST /api/bots — create a bot for the signed-in client.
  *
  * The response's `botNumber` is assigned by the database, not chosen here.
  * Callers must use what comes back rather than predicting the next value:
  * between any two requests another client may have taken it.
  */
-botsRouter.post('/bots', async (req, res) => {
+botsRouter.post('/bots', requireClient, async (req, res) => {
   const parsed = createBotSchema.safeParse(req.body)
   if (!parsed.success) {
     res.status(400).json({ error: 'invalid_request', details: parsed.error.flatten() })
@@ -37,7 +37,7 @@ botsRouter.post('/bots', async (req, res) => {
   }
 
   try {
-    const bot = await botRepository.create(parsed.data)
+    const bot = await botRepository.create({ ...parsed.data, clientId: (res.locals.user as ClientUser).clientId })
     res.status(201).json({
       id: bot.id,
       botNumber: bot.bot_number,
@@ -54,14 +54,14 @@ botsRouter.post('/bots', async (req, res) => {
 
 /**
  * GET /api/bots/current — the bot the dashboard is configuring, provisioning
- * one if this workspace has none so the install snippet always has a real id.
+ * one if this client has none so the install snippet always has a real id.
  *
  * Declared BEFORE /bots/:botNumber, or Express would match "current" as a bot
  * number and the route below would 400 on it.
  */
-botsRouter.get('/bots/current', async (_req, res) => {
+botsRouter.get('/bots/current', requireClient, async (_req, res) => {
   try {
-    const bot = await botRepository.findOrCreateCurrent(DEFAULT_CLIENT_ID, DEFAULT_BOT_NAME)
+    const bot = await botRepository.findOrCreateCurrent((res.locals.user as ClientUser).clientId, DEFAULT_BOT_NAME)
     res.status(200).json({
       id: bot.id,
       botNumber: bot.bot_number,
@@ -94,7 +94,7 @@ botsRouter.get('/bots/:botNumber', async (req, res) => {
       botNumber: bot.bot_number,
       name: bot.name,
       channel: bot.channel,
-      config: bot.config,
+      config: publicConfig(bot.config),
     })
   } catch (err) {
     logger.error({ err, botNumber: req.params.botNumber }, 'Failed to load bot')
@@ -103,10 +103,14 @@ botsRouter.get('/bots/:botNumber', async (req, res) => {
 })
 
 /** GET /api/clients/:clientId/bots — a client's own bots, oldest first. */
-botsRouter.get('/clients/:clientId/bots', async (req, res) => {
+botsRouter.get('/clients/:clientId/bots', requireClient, async (req, res) => {
   const parsed = z.string().uuid().safeParse(req.params.clientId)
   if (!parsed.success) {
     res.status(400).json({ error: 'invalid_client_id' })
+    return
+  }
+  if (parsed.data !== (res.locals.user as ClientUser).clientId) {
+    res.status(403).json({ error: 'not_your_account' })
     return
   }
 
@@ -135,8 +139,17 @@ botsRouter.get('/clients/:clientId/bots', async (req, res) => {
  * bot id, and everything else is fetched at runtime against that id.
  */
 
-/** GET /api/bots/:botNumber/config — what an installed widget loads on boot. */
-botsRouter.get('/bots/:botNumber/config', async (req, res) => {
+/**
+ * GET /api/bots/:botNumber/config — what an installed widget loads on boot.
+ *
+ * Without a session: the public copy. With one: the owner gets the full config, which the builder must load
+ * (saving back the public copy would erase the private fields). A bad or foreign session is refused rather
+ * than handed the public copy, for the same reason.
+ */
+const configAccess = (req: Request, res: Response, next: NextFunction) =>
+  bearerToken(req.headers.authorization) ? void requireClient(req, res, next) : next()
+
+botsRouter.get('/bots/:botNumber/config', configAccess, async (req, res) => {
   const parsed = botNumberSchema.safeParse(req.params.botNumber)
   if (!parsed.success) {
     res.status(400).json({ error: 'invalid_bot_number' })
@@ -148,12 +161,19 @@ botsRouter.get('/bots/:botNumber/config', async (req, res) => {
       res.status(404).json({ error: 'bot_not_found' })
       return
     }
+    const user = res.locals.user as ClientUser | undefined
+    if (user && user.clientId !== bot.client_id) {
+      res.status(403).json({ error: 'not_your_bot' })
+      return
+    }
     // Widgets live on merchant domains, so every config read is cross-origin.
     res.setHeader('Access-Control-Allow-Origin', '*')
+    res.setHeader('Vary', 'Authorization')
+    if (user) res.setHeader('Cache-Control', 'no-store')
     res.status(200).json({
       botNumber: bot.bot_number,
       version: bot.config_version,
-      config: bot.config,
+      config: user ? bot.config : publicConfig(bot.config),
     })
   } catch (err) {
     logger.error({ err, botNumber: req.params.botNumber }, 'Failed to read bot config')
@@ -167,7 +187,7 @@ botsRouter.get('/bots/:botNumber/config', async (req, res) => {
  * Merges rather than replaces, so two people editing different sections of the
  * builder at once do not overwrite each other wholesale.
  */
-botsRouter.patch('/bots/:botNumber/config', async (req, res) => {
+botsRouter.patch('/bots/:botNumber/config', requireClient, async (req, res) => {
   const parsedNumber = botNumberSchema.safeParse(req.params.botNumber)
   if (!parsedNumber.success) {
     res.status(400).json({ error: 'invalid_bot_number' })
@@ -180,6 +200,11 @@ botsRouter.patch('/bots/:botNumber/config', async (req, res) => {
   }
 
   try {
+    const existing = await botRepository.findByNumber(parsedNumber.data)
+    if (existing && existing.client_id !== (res.locals.user as ClientUser).clientId) {
+      res.status(403).json({ error: 'not_your_bot' })
+      return
+    }
     const bot = await botRepository.updateConfig(parsedNumber.data, patch as Record<string, unknown>)
     if (!bot) {
       res.status(404).json({ error: 'bot_not_found' })

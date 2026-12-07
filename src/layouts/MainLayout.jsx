@@ -1,9 +1,11 @@
 import { Outlet, useLocation } from 'react-router-dom'
-import { Menu, Eye } from 'lucide-react'
+import { Menu, Eye, AlertCircle } from 'lucide-react'
 import clsx from 'clsx'
 import Sidebar from './Sidebar'
 import { useApp } from '../context/AppContext'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { SAVE_REFUSED } from '../lib/liveConfig'
+import { hasSession } from '../lib/session'
 import { useAuth } from '../context/AuthContext'
 import { refreshSubscription, useSubscription, planLabel } from '../lib/subscriptionStore'
 import { ADMIN_URL } from '../lib/billingApi'
@@ -13,6 +15,15 @@ export default function MainLayout() {
   const { pathname } = useLocation()
   const { currentUser, setWorkspacePlan, logout } = useAuth()
   const { sub } = useSubscription()
+
+  // Chatbot edits are saved in the background, so a refusal has to be said out loud.
+  const [saveRefused, setSaveRefused] = useState(false)
+  useEffect(() => {
+    const refused = () => setSaveRefused(true)
+    window.addEventListener(SAVE_REFUSED, refused)
+    return () => window.removeEventListener(SAVE_REFUSED, refused)
+  }, [])
+  const notSaving = saveRefused || (!hasSession() && /^\/(webchat|installation)/.test(pathname))
 
   // Billing owns the plan: load it once signed in, then mirror it into the UI chrome.
   useEffect(() => { if (currentUser) refreshSubscription() }, [currentUser?.email, currentUser?.workspaceId])
@@ -49,6 +60,13 @@ export default function MainLayout() {
             <Eye size={14} className="flex-shrink-0"/>
             <span className="flex-1 min-w-0">Viewing <b>{currentUser.workspace?.name}</b>'s dashboard as SmatBot staff ({currentUser.impersonatedBy}).</span>
             <button onClick={() => { logout(); window.location.assign(ADMIN_URL) }} className="font-semibold underline whitespace-nowrap">Back to admin</button>
+          </div>
+        )}
+        {notSaving && (
+          <div role="alert" className="bg-red-50 border-b border-red-200 px-4 py-2 flex items-center gap-3 text-xs text-red-800">
+            <AlertCircle size={14} className="flex-shrink-0"/>
+            <span className="flex-1 min-w-0">Chatbot changes are not being saved or published. Sign in with your account to save them.</span>
+            <button onClick={logout} className="font-semibold underline whitespace-nowrap">Sign in</button>
           </div>
         )}
         {/* Mobile top bar */}

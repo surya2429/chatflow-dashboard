@@ -17,7 +17,7 @@ const FEATURES = [
 ]
 
 export default function SignIn() {
-  const { login, loginAs } = useAuth()
+  const { login } = useAuth()
   const [email,     setEmail]     = useState('')
   const [password,  setPassword]  = useState('')
   const [showPass,  setShowPass]  = useState(false)
@@ -29,8 +29,8 @@ export default function SignIn() {
     e.preventDefault()
     setError('')
     setLoading(true)
-    setTimeout(() => {
-      const result = login(email, password)
+    setTimeout(async () => {
+      const result = await login(email, password)
       if (!result.ok) setError(result.error)
       setLoading(false)
     }, 600)
@@ -40,7 +40,7 @@ export default function SignIn() {
     setActiveRole(user.role)
     setError('')
     setTimeout(() => {
-      loginAs(user)
+      login(user.email, user.password)
     }, 400)
   }
 
