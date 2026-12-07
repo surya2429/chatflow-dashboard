@@ -197,7 +197,7 @@ function parseOptions(children) {
  * NativeSelect — searchable custom dropdown that accepts <option> / <optgroup> children
  * Drop-in replacement for native <select>; onChange receives a synthetic { target: { value } } event.
  */
-export function NativeSelect({ value, onChange = () => {}, children, className = '', sm = false, disabled = false }) {
+export function NativeSelect({ value, onChange = () => {}, children, className = '', sm = false, disabled = false, 'aria-label': ariaLabel }) {
   const [open, setOpen]   = useState(false)
   const [query, setQuery] = useState('')
   const [pos, setPos]     = useState({ top: 0, left: 0, width: 0, maxHeight: 300 })
@@ -259,6 +259,7 @@ export function NativeSelect({ value, onChange = () => {}, children, className =
         ref={btnRef}
         type="button"
         disabled={disabled}
+        aria-label={ariaLabel && `${ariaLabel}: ${selected?.label ?? 'not set'}`}
         onClick={open ? () => setOpen(false) : openDrop}
         className={clsx(
           'flex items-center justify-between gap-2 w-full rounded-lg border transition-all text-left',

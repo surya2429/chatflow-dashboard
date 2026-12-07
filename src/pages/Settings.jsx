@@ -8,7 +8,7 @@ import {
   Plus, Trash2, Edit3, Check, X, Copy, Eye, EyeOff, RefreshCw,
   Upload, Download, Search,
   Calendar, CheckCircle2, Activity, Send,
-  UserPlus, Zap, Globe, GripVertical, Languages, Repeat2, ChevronDown,
+  UserPlus, Zap, Globe, PauseCircle, GripVertical, Languages, Repeat2, ChevronDown,
   Building2, Phone, Mail, AlertCircle, Search as SearchIcon, QrCode, MessageCircle, Smartphone,
 } from 'lucide-react'
 import clsx from 'clsx'
@@ -16,6 +16,7 @@ import Select, { NativeSelect } from '../components/Select'
 import BillingSection from '../components/billing/BillingSection'
 import WidgetQRSection from '../components/settings/WidgetQRSection'
 import LeadNotificationSettings from '../components/settings/LeadNotificationSettings'
+import BotPauseSettings from '../components/settings/BotPauseSettings'
 
 /* ─── Nav structure ───────────────────────────────────────────────────────── */
 const SECTIONS = [
@@ -42,12 +43,13 @@ const SECTIONS = [
   { id:'language',       label:'Language',           icon:Languages,    group:'Bot'          },
   { id:'wa_conversations',label:'Conversations',     icon:Repeat2,      group:'Bot'          },
   { id:'wa_automation',  label:'Automation',         icon:Zap,          group:'Bot'          },
+  { id:'wa_bot_pause',   label:'Bot Pause & Takeover', icon:PauseCircle,  group:'Bot'        },
 ]
 const GROUPS = ['Account','Lead Alerts','Team','Productivity','Channels','Developer','Billing','Security','Bot']
 
 /* Sections that only make sense for one channel. The workspace-level settings
    (team, roles, billing, security…) are shared by every product. */
-const WHATSAPP_ONLY_SECTIONS = ['whatsapp', 'wa_conversations', 'wa_automation', 'wa_widget']
+const WHATSAPP_ONLY_SECTIONS = ['whatsapp', 'wa_conversations', 'wa_automation', 'wa_widget', 'wa_bot_pause']
 const sectionsFor = productId =>
   productId === 'webchat' ? SECTIONS.filter(s => !WHATSAPP_ONLY_SECTIONS.includes(s.id)) : SECTIONS
 
@@ -2696,7 +2698,7 @@ const SECTION_COMPONENTS = {
   sla: SLASection, canned: CannedSection, tags: TagsSection, custom_fields: CustomFieldsSection,
   auto_reply: AutoReplySection, wa_widget: WidgetQRSection, api: APISection, billing: BillingSection,
   security: SecuritySection, audit: AuditSection,
-  language: LanguageSection, wa_conversations: WAConversationsSection, wa_automation: WAAutomationSection,
+  language: LanguageSection, wa_conversations: WAConversationsSection, wa_automation: WAAutomationSection, wa_bot_pause: BotPauseSettings,
 }
 
 /* ─── Main Settings Page ──────────────────────────────────────────────────── */

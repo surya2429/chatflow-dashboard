@@ -16,7 +16,7 @@ import { useApp } from '../../context/AppContext'
 
 const ICON = { email: Mail, sms: Smartphone, whatsapp: MessageCircle }
 
-function Switch({ on, onChange, label }) {
+export function Switch({ on, onChange, label }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}
       className="relative flex-shrink-0 rounded-full transition-colors mt-0.5" style={{ width: 34, height: 18, background: on ? '#0066ff' : '#d1d5db' }}>
@@ -26,7 +26,7 @@ function Switch({ on, onChange, label }) {
 }
 
 /* A card whose header opens and closes it. */
-function Collapsible({ open, onToggle, header, actions, children }) {
+export function Collapsible({ open, onToggle, header, actions, children }) {
   return (
     <div className="rounded-xl border border-surface-border">
       <div className="flex items-center">
