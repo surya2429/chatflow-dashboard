@@ -3752,8 +3752,8 @@ export default function WebChatAppearance() {
      halves: what it looks like and what it does. Pushed to widgets already
      running on visitors' screens. */
   const botId = useBotId()
-  usePublishSection(botId, SECTION_APPEARANCE, cfg)
-  useLoadSection(botId, SECTION_APPEARANCE, saved => setCfg(prev => ({ ...prev, ...saved })))
+  const loaded = useLoadSection(botId, SECTION_APPEARANCE, saved => setCfg(prev => ({ ...prev, ...saved })))
+  usePublishSection(botId, SECTION_APPEARANCE, cfg, loaded)
 
   const set = (k, v) => setCfg(p => ({...p, [k]:v}))
   const [device, setDevice] = useState('desktop')

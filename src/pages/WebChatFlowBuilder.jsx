@@ -2475,13 +2475,13 @@ export default function WebChatFlowBuilder() {
      Until now `flows` was in-memory only, so a merchant's automation did not
      survive a refresh, let alone reach a website. */
   const botId = useBotId()
-  usePublishSection(botId, SECTION_FLOWS, flows)
-  useLoadSection(botId, SECTION_FLOWS, saved => {
+  const loaded = useLoadSection(botId, SECTION_FLOWS, saved => {
     // Replace rather than merge: flows are an ordered list the merchant owns,
     // and merging a saved list into the seeded one would resurrect demo flows
     // they deleted.
     if (Array.isArray(saved) && saved.length) setFlows(saved)
   })
+  usePublishSection(botId, SECTION_FLOWS, flows, loaded)
   const [editingId, setEditingId] = useState(null)
   const [previewingId, setPreviewingId] = useState(null)
 

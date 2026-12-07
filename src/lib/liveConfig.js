@@ -145,15 +145,17 @@ const stateKey = (botId, sectionKey) => `${botId}:${sectionKey}`
  *     value is skipped entirely. This subsumes the "skip the first run" trick,
  *     which only ever covered the mount case and missed the echo that follows
  *     an async load.
+ *   - Held back until `loaded` (from useLoadSection), so a slow or failed load
+ *     never overwrites the saved config with a local draft or seeded value.
  *   - Failures are swallowed. The local draft is intact and the next edit
  *     retries; losing one colour tweak does not justify a modal.
  */
-export function usePublishSection(botId, sectionKey, value) {
+export function usePublishSection(botId, sectionKey, value, loaded) {
   const latest = useRef(value)
   latest.current = value
 
   useEffect(() => {
-    if (!usable(botId)) return undefined
+    if (!usable(botId) || !loaded) return undefined
     const key = stateKey(botId, sectionKey)
     const t = setTimeout(() => {
       let serialized
@@ -166,35 +168,42 @@ export function usePublishSection(botId, sectionKey, value) {
       })
     }, 400)
     return () => clearTimeout(t)
-  }, [value, botId, sectionKey])
+  }, [value, botId, sectionKey, loaded])
 }
 
 /**
  * Loads one section once the bot id is known. `onLoad` is called only when the
  * server actually holds something, so a bot with nothing saved keeps whatever
  * defaults the caller started with rather than being blanked.
+ *
+ * Returns true once this bot's section has loaded (nothing saved counts). It
+ * stays false after a failure: publishing is then off until the page reopens.
  */
 export function useLoadSection(botId, sectionKey, onLoad) {
   const cb = useRef(onLoad)
   cb.current = onLoad
+  const [loadedKey, setLoadedKey] = useState(null)
 
   useEffect(() => {
     if (!usable(botId)) return undefined
     let cancelled = false
     fetchConfig(botId, authHeaders())
       .then(({ config }) => {
+        if (cancelled) return
         const section = config?.[sectionKey]
-        if (cancelled || section == null) return
-        if (Array.isArray(section) ? section.length : Object.keys(section).length) {
+        if (section != null && (Array.isArray(section) ? section.length : Object.keys(section).length)) {
           // Record it BEFORE handing it over, so the state update this causes
           // doesn't read as a local edit and get written straight back.
           try { serverState.set(stateKey(botId, sectionKey), JSON.stringify(section)) } catch {}
           cb.current(section)
         }
+        setLoadedKey(stateKey(botId, sectionKey))
       })
-      .catch(() => { /* nothing saved yet, or API down — defaults stand */ })
-    return () => { cancelled = true }
+      .catch(() => { /* API down or refused — defaults stand, nothing is published */ })
+    return () => { cancelled = true; setLoadedKey(null) }
   }, [botId, sectionKey])
+
+  return loadedKey === stateKey(botId, sectionKey)
 }
 
 /**
