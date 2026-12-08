@@ -60,6 +60,7 @@ const WS_RE = /^(?!__)[A-Za-z0-9_.@-]{1,64}$/
 const OFFLINE_METHODS = ['bank_transfer', 'upi', 'cheque', 'cash', 'card_offline', 'other'] as const
 const TICKET = 'imp|'
 const TICKET_TTL = 120
+const ACTING = 'act as|'   // has a space, so such a session can never be taken for a staff member's own
 
 export function createAdminApi(ctx: AdminCtx) {
   const { store, now, gstPercent, seller } = ctx
@@ -1182,11 +1183,21 @@ export function createAdminApi(ctx: AdminCtx) {
     const p = rec.profile
     return reply(200, {
       workspaceId: rec.workspaceId, by: by.join('|'),
+      session: signSession(sessionKey, `${ACTING}${rec.workspaceId}|${by.join('|')}`, now()),   // billing for this customer only
       name: p?.contactName ?? p?.legalName ?? rec.workspaceId, email: p?.email ?? '', phone: p?.phone ?? '',
       company: p?.legalName ?? rec.workspaceId, planName: rec.plan ? planName(rec.plan) : null,
       city: p?.address.city ?? null, stateCode: p?.address.stateCode ?? null,
     })
   }
 
-  return { handle, redeemTicket }
+  /** The customer a "log in as customer" session is for, while that member of staff still has access. */
+  async function staffWorkspace(token: string | undefined): Promise<string | null> {
+    const v = owner ? readSession(sessionKey, token, now()) : null
+    if (!v?.startsWith(ACTING)) return null
+    const [ws, ...rest] = v.slice(ACTING.length).split('|')
+    const by = rest.join('|')
+    return by === owner!.email || (await staffList()).some((m) => m.email === by && m.active) ? ws! : null
+  }
+
+  return { handle, redeemTicket, staffWorkspace }
 }

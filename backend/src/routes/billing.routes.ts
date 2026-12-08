@@ -1,10 +1,12 @@
-import { Router } from 'express'
+import { Router, type NextFunction, type Request, type Response } from 'express'
 import { env } from '../config/env.js'
 import { logger } from '../config/logger.js'
-import { createBillingService } from '../billing/service.js'
+import { createBillingService, isPublicBillingRoute } from '../billing/service.js'
 import { createRazorpay } from '../billing/razorpay.js'
 import { pgBillingStore } from '../billing/pgStore.js'
 import { loadLogo } from '../billing/logo.js'
+import { bearerToken } from '../auth/clientAuth.js'
+import { clientWorkspace, requireClient } from './auth.routes.js'
 
 export const billingRouter = Router()
 
@@ -37,19 +39,34 @@ const billing = createBillingService({
    sends each reminder and suspends a plan when the window closes. Safe to run often. */
 setInterval(() => { billing.runDue().catch((err) => logger.error({ err }, 'billing dunning run failed')) }, 5 * 60 * 1000).unref()
 
-/* Until requests carry an authenticated client, one workspace stands in for it —
-   same assumption bots.routes.ts and instagram.routes.ts make. */
-const DEFAULT_WORKSPACE = 'default'
+const billingPath = (req: Request) => req.path.replace(/^\/billing/, '') || '/'
 
-billingRouter.all('/billing/*', async (req, res) => {
+/* The workspace is never taken from the request: it is the signed-in account's, or that of the customer a member of
+   staff opened from the admin console. Public requests (isPublicBillingRoute) get none. */
+async function billingAccess(req: Request, res: Response, next: NextFunction) {
+  const token = bearerToken(req.headers.authorization)
+  res.locals.workspaceId = ''
+  if (isPublicBillingRoute(req.method, billingPath(req), token)) return next()
+  try {
+    res.locals.workspaceId = await billing.staffWorkspace(token)
+  } catch (err) {
+    logger.error({ err, path: req.path }, 'billing request failed')
+    res.status(500).json({ error: 'internal_server_error' })
+    return
+  }
+  if (res.locals.workspaceId) return next()
+  await requireClient(req, res, () => { res.locals.workspaceId = clientWorkspace(res); next() })
+}
+
+billingRouter.all('/billing/*', billingAccess, async (req, res) => {
   try {
     const result = await billing.handle({
       method: req.method,
-      path: req.path.replace(/^\/billing/, '') || '/',
+      path: billingPath(req),
       body: req.body as Record<string, unknown>,
       rawBody: req.rawBody,        // exact bytes, captured in app.ts — webhook signatures need them
       headers: { 'x-razorpay-signature': req.header('x-razorpay-signature'), 'x-admin-token': req.header('x-admin-token'), 'x-usage-key': req.header('x-usage-key') },
-      workspaceId: req.header('x-workspace-id') || DEFAULT_WORKSPACE,
+      workspaceId: res.locals.workspaceId as string,
       ip: req.ip,
       userAgent: req.header('user-agent'),
     })

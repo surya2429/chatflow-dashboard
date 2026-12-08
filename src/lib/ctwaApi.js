@@ -1,11 +1,13 @@
 /* Click-to-WhatsApp ads client — /api/whatsapp/ctwa/* (backend/src/ctwa). Tokens stay on the server.
    Before a Meta ad account is connected the server answers with editable sample data (mode: 'sample'). */
+import { authHeaders } from './session'
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
 
 async function call(method, path, body) {
   const res = await fetch(`${API_BASE_URL}/whatsapp/ctwa${path}`, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    headers: { ...(body && { 'Content-Type': 'application/json' }), ...authHeaders() },
     body: body ? JSON.stringify(body) : undefined,
   }).catch(() => null)
   if (!res) throw new Error('Could not reach the server. Check the connection and try again.')

@@ -4,6 +4,7 @@
 //   2. else a catalog fixed in the server settings (META_CATALOG_ID + the WhatsApp token) → live
 //   3. else an editable sample catalog                                                       → sample
 import { decryptKey } from '../ai/aiAssistant.js'
+import { FIRST_WORKSPACE } from '../auth/clientAuth.js'
 import type { ConnectionStore, MetaApp } from '../ctwa/connect.js'
 import { createMetaCatalog } from './meta.js'
 import { createSampleCatalog } from './sample.js'
@@ -19,14 +20,16 @@ export interface CatalogRuntimeConfig {
 }
 
 export function createCatalogRuntime(cfg: CatalogRuntimeConfig) {
-  const sample = createSampleCatalog()                     // one per process, so edits made in sample mode stay until the server restarts
+  const samples = new Map<string, CatalogBackend>()        // one per workspace; sample edits stay until the server restarts
+  const sample = (ws: string) => samples.get(ws) ?? samples.set(ws, createSampleCatalog()).get(ws)!
 
   async function backend(ws: string): Promise<CatalogBackend> {
     const stored = await cfg.connections.load(ws)
+    const env: CatalogRuntimeConfig['env'] = ws === FIRST_WORKSPACE ? cfg.env : { version: cfg.env.version }   // server-settings catalog: first client only
     const common = { version: cfg.env.version, fetchImpl: cfg.fetchImpl, app: cfg.app ? { appId: cfg.app.appId, appSecret: cfg.app.appSecret } : null }
-    if (stored && cfg.secret) return createMetaCatalog({ ...common, token: decryptKey(stored.tokenEnc, cfg.secret), businessId: stored.businessId, wabaId: stored.selected.wabaId ?? cfg.env.wabaId })
-    if (cfg.env.catalogId && cfg.env.token) return createMetaCatalog({ ...common, token: cfg.env.token, wabaId: cfg.env.wabaId, fixedCatalogId: cfg.env.catalogId })
-    return sample
+    if (stored && cfg.secret) return createMetaCatalog({ ...common, token: decryptKey(stored.tokenEnc, cfg.secret), businessId: stored.businessId, wabaId: stored.selected.wabaId ?? env.wabaId })
+    if (env.catalogId && env.token) return createMetaCatalog({ ...common, token: env.token, wabaId: env.wabaId, fixedCatalogId: env.catalogId })
+    return sample(ws)
   }
 
   return {

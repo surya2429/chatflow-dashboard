@@ -10,9 +10,11 @@ export interface InstagramAccount {
   connected_at: string
   last_refreshed_at: string | null
   disconnected_at: string | null
+  client_id: string
 }
 
 export interface UpsertInstagramAccountInput {
+  clientId: string
   igUserId: string
   username: string
   accessToken: string
@@ -21,30 +23,33 @@ export interface UpsertInstagramAccountInput {
 }
 
 export const instagramAccountRepository = {
-  /** Insert on first connect, or refresh token/username on reconnect — keyed by the stable ig_user_id. */
+  /** Insert on first connect, or refresh token/username on reconnect — keyed by the stable ig_user_id. Whoever last
+   *  completed Instagram's consent for the account holds it. */
   async upsert(input: UpsertInstagramAccountInput): Promise<InstagramAccount> {
     const rows = await query<InstagramAccount>(
-      `INSERT INTO instagram_accounts (ig_user_id, username, access_token, token_expires_at, scopes, disconnected_at)
-       VALUES ($1, $2, $3, now() + ($4 || ' seconds')::interval, $5, NULL)
+      `INSERT INTO instagram_accounts (ig_user_id, username, access_token, token_expires_at, scopes, disconnected_at, client_id)
+       VALUES ($1, $2, $3, now() + ($4 || ' seconds')::interval, $5, NULL, $6)
        ON CONFLICT (ig_user_id) DO UPDATE SET
          username = EXCLUDED.username,
          access_token = EXCLUDED.access_token,
          token_expires_at = EXCLUDED.token_expires_at,
          scopes = EXCLUDED.scopes,
          disconnected_at = NULL,
-         connected_at = now()
+         connected_at = now(),
+         client_id = EXCLUDED.client_id
        RETURNING *`,
-      [input.igUserId, input.username, input.accessToken, input.expiresInSeconds, input.scopes],
+      [input.igUserId, input.username, input.accessToken, input.expiresInSeconds, input.scopes, input.clientId],
     )
     const account = rows[0]
     if (!account) throw new Error('Failed to upsert Instagram account')
     return account
   },
 
-  /** The single currently-connected account, if any — this app connects one Instagram business account at a time. */
-  async findActive(): Promise<InstagramAccount | null> {
+  /** The client's currently-connected account, if any — one Instagram business account at a time per client. */
+  async findActive(clientId: string): Promise<InstagramAccount | null> {
     const rows = await query<InstagramAccount>(
-      `SELECT * FROM instagram_accounts WHERE disconnected_at IS NULL ORDER BY connected_at DESC LIMIT 1`,
+      `SELECT * FROM instagram_accounts WHERE client_id = $1 AND disconnected_at IS NULL ORDER BY connected_at DESC LIMIT 1`,
+      [clientId],
     )
     return rows[0] ?? null
   },

@@ -78,12 +78,33 @@ descriptions. The ones that come from Meta specifically:
 
 ## Dashboard accounts
 
-Changing a bot needs a signed-in user of the client that owns it. Installed widgets read `/api/bots/:botNumber/config`
-and `/events` without signing in, and get the config without webhook URLs, agent / CRM notes and AI instructions.
+Dashboard APIs (bots, billing, AI, ads, catalog, message links, Meta reports, campaign engagement, Instagram, media
+upload) need a signed-in user and answer only for that user's client. The WhatsApp / Meta credentials in the server
+settings and the records stored before accounts existed (workspace `default`) belong to the first client. Staff who
+open a customer's dashboard from the admin console get that customer's billing only.
+
+Public, and why:
+
+| Route | Why |
+|---|---|
+| `POST /api/auth/login` | signing in |
+| `GET /api/bots/:botNumber`, `/config`, `/events` | installed widgets; config comes without webhook URLs, agent / CRM notes and AI instructions |
+| `GET /api/webchat-media/:file` | visitors' browsers load photos and files |
+| `POST /api/leads/powered-by` | the form behind the widget's "powered by" link |
+| `GET /api/webchat/transcripts/:token` | link in an email; the token is signed |
+| `GET /r/:token` | tracked campaign links; the token is signed |
+| `/webhook` | called by Meta; signed |
+| `/healthz`, `/readyz` | monitoring |
+| `POST /api/instagram/oauth/callback` | Instagram's redirect; needs a `state` this server signed for a signed-in account |
+| `POST /api/billing/webhook` | called by Razorpay; signed |
+| `POST /api/billing/usage` | shared key |
+| `/api/billing/admin/*` | the admin console's own login |
+| `POST /api/billing/impersonate/redeem` | needs a ticket from the admin console, valid for 2 minutes |
+| `GET /api/billing/config` (not signed in) | price list |
 
 To set up a deployment:
 
-1. Set `DASHBOARD_SESSION_SECRET` (32+ random characters). Without it nobody can sign in and no bot can be changed.
+1. Set `DASHBOARD_SESSION_SECRET` (32+ random characters). Without it nobody can sign in, so none of the APIs above work.
 2. Run `npm run migrate`.
 3. Create accounts (run again with the same email to reset a password):
 
@@ -95,7 +116,7 @@ ACCOUNT_PASSWORD='...' npm run account -- other@shop.com "Other Owner" --company
 The first form gives an account the bots that existed before accounts did; the second starts a new client.
 There is no self sign-up or email password reset. In local dev the demo sign-ins work as accounts.
 
-Check: `npx tsx scripts/botConfigAuth.check.ts`
+Checks: `npx tsx scripts/botConfigAuth.check.ts`, `npx tsx scripts/dashboardAuth.check.ts`
 
 ## Meta App Dashboard configuration
 

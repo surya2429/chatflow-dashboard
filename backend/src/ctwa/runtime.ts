@@ -1,9 +1,10 @@
 // runtime.ts — which Meta account the CTWA section talks to, decided per request:
 //   1. the account the customer connected through Facebook's popup (stored, encrypted)      → live
-//   2. else credentials in the server environment (the older, manual way)                    → live
+//   2. else credentials in the server environment (the older, manual way; first client only) → live
 //   3. else editable sample data                                                             → sample
 // It also serves the connect endpoints (/connect…), then hands every other request to handleCtwaRequest.
 import { decryptKey, encryptKey } from '../ai/aiAssistant.js'
+import { FIRST_WORKSPACE } from '../auth/clientAuth.js'
 import { autoSelect, cleanHints, createConnector, publicView, type ConnectionStore, type MetaApp, type StoredConnection } from './connect.js'
 import { createCtwa, type CtwaEnv } from './factory.js'
 import { handleCtwaRequest, type CtwaDeps, type CtwaRequest } from './service.js'
@@ -25,7 +26,8 @@ export interface RuntimeConfig {
 export type RuntimeRequest = CtwaRequest & { workspace: string; ip: string }
 
 export function createRuntime(cfg: RuntimeConfig) {
-  const sample = createCtwa({ version: cfg.env.version }, null)
+  const samples = new Map<string, CtwaDeps>()         // one per workspace: what one client types into the sample stays theirs
+  const sample = (ws: string) => samples.get(ws) ?? samples.set(ws, createCtwa({ version: cfg.env.version }, null)).get(ws)!
   const memStore = createSampleStore(Date.now, false)
   const store = cfg.liveStore ?? memStore
   const cache = new Map<string, CtwaDeps>()           // keeps each live account's caches (currency, dataset id) between requests
@@ -37,16 +39,20 @@ export function createRuntime(cfg: RuntimeConfig) {
   async function resolve(ws: string): Promise<{ deps: CtwaDeps; stored: StoredConnection | null; source: 'facebook' | 'env' | null }> {
     const stored = await cfg.connections.load(ws)
     const sel = stored?.selected
+    // The server-settings credentials and the leads the webhook saved belong to the first client alone.
+    const own = ws === FIRST_WORKSPACE
+    const env: CtwaEnv = own ? cfg.env : { version: cfg.env.version, partnerAgent: cfg.env.partnerAgent }
+    const leads = own ? store : memStore
     if (stored && cfg.secret && sel?.adAccountId && sel.pageId) {
       const token = decryptKey(stored.tokenEnc, cfg.secret)
       const key = `fb:${ws}:${sel.adAccountId}:${sel.pageId}:${sel.wabaId}:${stored.datasetId}:${token.slice(-12)}`
       return {
         stored, source: 'facebook',
-        deps: cached(key, () => createCtwa({ ...cfg.env, adAccountId: sel.adAccountId!, pageId: sel.pageId!, adsToken: token, waToken: token, wabaId: sel.wabaId ?? cfg.env.wabaId, datasetId: stored.datasetId ?? cfg.env.datasetId }, store, f)),
+        deps: cached(key, () => createCtwa({ ...env, adAccountId: sel.adAccountId!, pageId: sel.pageId!, adsToken: token, waToken: token, wabaId: sel.wabaId ?? env.wabaId, datasetId: stored.datasetId ?? env.datasetId }, leads, f)),
       }
     }
-    if (envLive) return { stored, source: 'env', deps: cached('env', () => createCtwa(cfg.env, store, f)) }
-    return { stored, source: null, deps: sample }
+    if (envLive && own) return { stored, source: 'env', deps: cached('env', () => createCtwa(cfg.env, store, f)) }
+    return { stored, source: null, deps: sample(ws) }
   }
 
   async function connect(r: RuntimeRequest): Promise<{ status: number; body: unknown }> {

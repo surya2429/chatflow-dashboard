@@ -4,6 +4,8 @@
    everything, the browser only names a plan and a billing period. The Razorpay
    key SECRET never exists in this bundle; only the public key id comes back from
    GET /config. */
+import { authHeaders } from './session'
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
 
 export class BillingError extends Error {
@@ -15,17 +17,18 @@ export class BillingError extends Error {
   }
 }
 
-/* Which customer the billing calls are for. The demo login is 'default'; staff who open a
-   customer's dashboard from the admin console switch it to that customer (AuthContext). */
-let workspaceId = 'default'
-export const setBillingWorkspace = (id) => { workspaceId = id || 'default' }
+/* The server decides whose billing this is from the sign-in. Staff who open a customer's dashboard from the admin
+   console have no account of their own; the server gives them a session for that customer's billing (AuthContext). */
+let staffSession = null
+export const setBillingStaffSession = (next) => { staffSession = next || null }
+const signInHeaders = () => (staffSession ? { Authorization: `Bearer ${staffSession}` } : authHeaders())
 
 async function call(method, path, body, headers) {
   let res
   try {
     res = await fetch(`${API_BASE_URL}/billing${path}`, {
       method,
-      headers: { 'Content-Type': 'application/json', 'x-workspace-id': workspaceId, ...headers },
+      headers: { 'Content-Type': 'application/json', ...signInHeaders(), ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
@@ -34,6 +37,18 @@ async function call(method, path, body, headers) {
   const data = await res.json().catch(() => null)
   if (!res.ok) throw new BillingError(data?.error || 'request_failed', data?.message || `Request failed (${res.status})`, res.status, data?.fields)
   return data
+}
+
+/* An invoice is a page that needs the sign-in, so a plain link cannot open it: fetch it and show it in a new tab.
+   url is the server's "/api/billing/invoices/<id>/view". */
+export async function openInvoice(url) {
+  const tab = window.open('', '_blank')   // opened now, while this is still the click, or the browser blocks it
+  const res = await fetch(`${API_BASE_URL}${url.replace(/^\/api/, '')}`, { headers: signInHeaders() }).catch(() => null)
+  if (!res?.ok || !tab) {
+    tab?.close()
+    throw new BillingError('invoice_unavailable', tab ? "Couldn't open the invoice. Sign in again and retry." : 'Allow pop-ups for this site to open invoices.')
+  }
+  tab.location.href = URL.createObjectURL(new Blob([await res.text()], { type: 'text/html;charset=utf-8' }))
 }
 
 export const billing = {

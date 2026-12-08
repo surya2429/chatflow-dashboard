@@ -1,5 +1,7 @@
 /* WhatsApp message links / QR codes client — /api/whatsapp/message-links (backend/src/whatsapp/messageLinks.ts).
    The access token stays on the server. */
+import { authHeaders } from './session'
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
 
 export const MAX_MESSAGE_CHARS = 140
@@ -7,7 +9,7 @@ export const MAX_MESSAGE_CHARS = 140
 async function call(method, path, body) {
   const res = await fetch(`${API_BASE_URL}/whatsapp/message-links${path}`, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    headers: { ...(body && { 'Content-Type': 'application/json' }), ...authHeaders() },
     body: body ? JSON.stringify(body) : undefined,
   })
   const json = await res.json().catch(() => ({}))

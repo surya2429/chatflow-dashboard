@@ -22,7 +22,7 @@ import { useAuth } from '../../context/AuthContext'
 import {
   PLANS, PLAN_HIGHLIGHTS, FEATURE_GROUPS, ADDONS, addonAllowances, sampleUsed, getPlan, planTier, planMath, inr, money, num, DEMO_USAGE,
 } from '../../constants/pricing'
-import { billing, payWithRazorpay } from '../../lib/billingApi'
+import { billing, openInvoice, payWithRazorpay } from '../../lib/billingApi'
 import { useSubscription, setSubscription, setProfile, refreshSubscription, isLive } from '../../lib/subscriptionStore'
 import PaymentDialog from './PaymentDialog'
 import BillingDetailsForm from './BillingDetailsForm'
@@ -1046,7 +1046,7 @@ export default function BillingSection() {
                       </td>
                       <td className="px-5 py-3 text-right">
                         {inv.url
-                          ? <a href={inv.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 border border-surface-border rounded-lg px-2.5 py-1.5 hover:bg-surface-hover transition-colors"><ExternalLink size={11}/> Invoice</a>
+                          ? <button type="button" onClick={() => openInvoice(inv.url).catch(e => window.alert(e.message))} className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 border border-surface-border rounded-lg px-2.5 py-1.5 hover:bg-surface-hover transition-colors"><ExternalLink size={11}/> Invoice</button>
                           : <span className="inline-flex items-center gap-1 text-[11px] text-slate-300"><Download size={11}/> —</span>}
                       </td>
                     </tr>

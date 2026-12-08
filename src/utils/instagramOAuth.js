@@ -16,24 +16,20 @@ export const INSTAGRAM_OAUTH_SCOPES = [
   'instagram_business_manage_insights',
 ]
 
+import { apiGet } from './api'
+
 const APP_ID = import.meta.env.VITE_INSTAGRAM_APP_ID || '506519711888315'
 const REDIRECT_URI = import.meta.env.VITE_INSTAGRAM_REDIRECT_URI || 'https://www.feltso.com/instagramBusinessLoginSetup'
 
 const STATE_STORAGE_KEY = 'ig_oauth_state'
 
-function randomState() {
-  if (window.crypto?.randomUUID) return window.crypto.randomUUID()
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`
-}
-
 /**
- * Builds the Meta authorize URL and stashes a CSRF `state` value in
+ * Builds the Meta authorize URL and stashes the `state` (signed by our server for the signed-in account) in
  * sessionStorage so the callback page can verify the redirect wasn't forged.
  * `forceReauth` maps to Meta's `force_reauth` param (re-prompt Instagram
  * credentials even if the browser already has a session).
  */
-export function buildInstagramAuthorizeUrl({ forceReauth = false } = {}) {
-  const state = randomState()
+export function buildInstagramAuthorizeUrl({ state, forceReauth = false }) {
   sessionStorage.setItem(STATE_STORAGE_KEY, state)
 
   const params = new URLSearchParams({
@@ -47,9 +43,10 @@ export function buildInstagramAuthorizeUrl({ forceReauth = false } = {}) {
   return `${INSTAGRAM_AUTHORIZE_URL}?${params.toString()}`
 }
 
-/** Redirects the browser to Instagram's consent screen. */
-export function startInstagramOAuth(options) {
-  window.location.href = buildInstagramAuthorizeUrl(options)
+/** Redirects the browser to Instagram's consent screen. Rejects when not signed in or the server is unreachable. */
+export async function startInstagramOAuth(options) {
+  const { state } = await apiGet('/instagram/oauth/state')
+  window.location.href = buildInstagramAuthorizeUrl({ ...options, state })
 }
 
 /** Reads `code` / `error` / `state` off the callback URL's query string. */

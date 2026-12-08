@@ -20,6 +20,7 @@ export default function StaffLogin() {
         role: 'admin', roleLabel: 'Admin', name: c.name, email: c.email, phone: c.phone,
         initials: c.name.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase(), color: '#0066ff',
         workspaceId: c.workspaceId,
+        billingSession: c.session,
         workspace: { name: c.company, plan: c.planName || 'Free', city: c.city, stateCode: c.stateCode },
         creditBalance: 0,
         impersonatedBy: c.by,

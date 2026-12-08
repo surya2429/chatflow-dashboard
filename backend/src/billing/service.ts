@@ -71,6 +71,15 @@ const TERMINAL = new Set(['cancelled', 'completed', 'expired', 'suspended'])
 const reply = (status: number, body: unknown): BillingResponse => ({ status, body })
 const err = (status: number, error: string, message?: string): BillingResponse => reply(status, { error, message })
 
+/* What needs no dashboard sign-in: Razorpay's webhook (signed), usage reports (shared key), the admin console (its own
+   login), swapping a "log in as customer" ticket, and the price list when nobody is signed in (the admin console and
+   any pricing page read it). */
+export function isPublicBillingRoute(method: string, path: string, token: string | undefined): boolean {
+  const p = path.replace(/\/+$/, '') || '/'
+  const route = `${method.toUpperCase()} ${p}`
+  return p.startsWith('/admin/') || ['POST /webhook', 'POST /usage', 'POST /impersonate/redeem'].includes(route) || (route === 'GET /config' && !token)
+}
+
 export function createBillingService(opts: BillingServiceOptions) {
   const { store, razorpay: rz, keyId, webhookSecret, gstPercent } = opts
   const now = opts.now ?? (() => Math.floor(Date.now() / 1000))
@@ -1751,7 +1760,7 @@ export function createBillingService(opts: BillingServiceOptions) {
     return recordUsage(input)
   }
 
-  return { handle, runDue, reportUsage }
+  return { handle, runDue, reportUsage, staffWorkspace: admin.staffWorkspace }
 }
 
 export type BillingService = ReturnType<typeof createBillingService>

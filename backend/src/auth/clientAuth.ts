@@ -11,6 +11,13 @@ export interface ClientUser {
 }
 export type FindUser = (email: string) => Promise<ClientUser | null>
 
+/* The client that existed before accounts did. What was stored without one (the 'default' billing, AI and Facebook
+   records) and the WhatsApp / Meta credentials in the server settings are this client's alone. */
+export const FIRST_CLIENT_ID = '00000000-0000-0000-0000-000000000001'
+export const FIRST_WORKSPACE = 'default'
+export const workspaceOf = (clientId: string) => (clientId === FIRST_CLIENT_ID ? FIRST_WORKSPACE : clientId)
+export const SIGN_IN_REQUIRED = { error: 'sign_in_required', message: 'Please sign in again to continue.' }
+
 const seconds = () => Math.floor(Date.now() / 1000)
 // Checked when the email is unknown, so the response time doesn't reveal which emails have accounts.
 const DUMMY_HASH = `scrypt$${'A'.repeat(22)}==$${'A'.repeat(43)}=`

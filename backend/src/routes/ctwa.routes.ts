@@ -5,6 +5,7 @@ import { ctwaConnectionRepository } from '../db/repositories/ctwaConnectionRepos
 import { ctwaRepository } from '../db/repositories/ctwaRepository.js'
 import { createRateLimiter } from '../leads/poweredByLead.js'
 import { createRuntime } from '../ctwa/runtime.js'
+import { clientWorkspace, requireClient } from './auth.routes.js'
 
 export const ctwaRouter = Router()
 
@@ -22,12 +23,12 @@ const runtime = createRuntime({
   allow: createRateLimiter(10, 60_000),
 })
 
-/* Until requests carry an authenticated client, one workspace stands in for it (as in billing.routes.ts). */
-ctwaRouter.all('/whatsapp/ctwa/*', async (req: Request, res: Response) => {
+/* Signed-in only, and scoped to the account (the runtime keeps the server-settings credentials to the first client). */
+ctwaRouter.all('/whatsapp/ctwa/*', requireClient, async (req: Request, res: Response) => {
   try {
     const { status, body } = await runtime.handle({
       method: req.method, path: req.path.replace(/^\/whatsapp\/ctwa/, '') || '/', query: req.query as Record<string, string>,
-      body: (req.body ?? {}) as Record<string, unknown>, workspace: req.header('x-workspace-id') || 'default', ip: req.ip ?? 'unknown',
+      body: (req.body ?? {}) as Record<string, unknown>, workspace: clientWorkspace(res), ip: req.ip ?? 'unknown',
     })
     res.status(status).json(body)
   } catch (err) {

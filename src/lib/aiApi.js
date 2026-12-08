@@ -1,13 +1,14 @@
 /* Inbox AI client — /api/ai/* (backend/src/ai/aiAssistant.ts). The API key is pasted once in the setup popup, kept
    encrypted on the server and never sent back here; every AI call goes through the server. */
 import { useEffect, useState } from 'react'
+import { authHeaders } from './session'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
 
 async function call(method, path, body) {
   const res = await fetch(`${API_BASE_URL}/ai${path}`, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    headers: { ...(body && { 'Content-Type': 'application/json' }), ...authHeaders() },
     body: body ? JSON.stringify(body) : undefined,
   }).catch(() => null)
   if (!res) throw new Error('Could not reach the server. Check the connection and try again.')
@@ -33,6 +34,9 @@ function refresh() {
   inflight = ai.settings().then(publish).catch((e) => publish({ configured: false, unavailable: e.message })).finally(() => { inflight = null })
   return inflight
 }
+
+/** Called on every sign-in and sign-out: the next account has its own settings. */
+export function resetAiSettings() { cache = null; inflight = null }
 
 export function useAiSettings() {
   const [, tick] = useState(0)

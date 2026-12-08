@@ -36,7 +36,7 @@ export default function InstagramOAuthCallback() {
       return
     }
 
-    apiPost('/instagram/oauth/callback', { code })
+    apiPost('/instagram/oauth/callback', { code, state })
       .then(data => {
         setStatus('success')
         setMessage(`@${data.username} is now connected.`)

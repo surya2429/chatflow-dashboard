@@ -3,6 +3,7 @@ import { env } from '../config/env.js'
 import { logger } from '../config/logger.js'
 import { ctwaConnectionRepository } from '../db/repositories/ctwaConnectionRepository.js'
 import { createCatalogRuntime } from '../catalog/runtime.js'
+import { clientWorkspace, requireClient } from './auth.routes.js'
 
 export const catalogRouter = Router()
 
@@ -14,12 +15,12 @@ const runtime = createCatalogRuntime({
   connections: ctwaConnectionRepository,
 })
 
-/* Until requests carry an authenticated client, one workspace stands in for it (as in ctwa.routes.ts and billing.routes.ts). */
-catalogRouter.all('/whatsapp/catalog/*', async (req: Request, res: Response) => {
+/* Signed-in only, and scoped to the account (the runtime keeps the server-settings credentials to the first client). */
+catalogRouter.all('/whatsapp/catalog/*', requireClient, async (req: Request, res: Response) => {
   try {
     const { status, body } = await runtime.handle({
       method: req.method, path: req.path.replace(/^\/whatsapp\/catalog/, '') || '/', query: req.query as Record<string, string>,
-      body: (req.body ?? {}) as Record<string, unknown>, workspace: req.header('x-workspace-id') || 'default',
+      body: (req.body ?? {}) as Record<string, unknown>, workspace: clientWorkspace(res),
     })
     res.status(status).json(body)
   } catch (err) {

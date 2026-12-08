@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { ALL_NAV_ITEMS } from '../constants/navigation'
-import { setBillingWorkspace } from '../lib/billingApi'
+import { setBillingStaffSession } from '../lib/billingApi'
+import { resetAiSettings } from '../lib/aiApi'
+import { resetSubscription } from '../lib/subscriptionStore'
 import { setSessionToken, signInToServer } from '../lib/session'
 import { resetBotId } from '../constants/webchat'
 import { DEMO_USERS } from '../constants/demoUsers'
@@ -64,9 +66,12 @@ export function AuthProvider({ children }) {
     : []
 
   /* The token is what lets this sign-in change bots; the bot id belongs to whoever is signed in. */
-  function startSession(token) {
+  function startSession(token, staffSession) {
     setSessionToken(token)
+    setBillingStaffSession(staffSession)
     resetBotId()
+    resetSubscription()
+    resetAiSettings()
   }
 
   async function login(email, password) {
@@ -77,22 +82,19 @@ export function AuthProvider({ children }) {
     if (!server.token && !demo) return { ok: false, error: server.error }
     if (server.token) forgetOtherClientsDraft(server.user.clientId)
     startSession(server.token)
-    setBillingWorkspace('default')
     setCurrentUser(demo ?? accountUser(server.user))
     return { ok: true }
   }
 
   /* Also how SmatBot staff open a customer's dashboard from the admin console: that user
-     carries the customer's workspaceId (billing then answers for them) and impersonatedBy. */
+     carries billingSession (billing then answers for that customer) and impersonatedBy. */
   function loginAs(user) {
-    startSession(null)
-    setBillingWorkspace(user.workspaceId)
+    startSession(null, user.billingSession)
     setCurrentUser(user)
   }
 
   function logout() {
     startSession(null)
-    setBillingWorkspace('default')
     setCurrentUser(null)
   }
 

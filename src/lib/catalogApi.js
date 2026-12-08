@@ -2,13 +2,15 @@
    Before Facebook is connected the server answers with an editable sample catalog (mode: 'sample'). */
 import { money } from './ctwaApi'
 
+import { authHeaders } from './session'
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api'
 
 async function call(method, path, body, query) {
   const qs = query ? `?${new URLSearchParams(query)}` : ''
   const res = await fetch(`${API_BASE_URL}/whatsapp/catalog${path}${qs}`, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    headers: { ...(body && { 'Content-Type': 'application/json' }), ...authHeaders() },
     body: body ? JSON.stringify(body) : undefined,
   }).catch(() => null)
   if (!res) throw new Error('Could not reach the server. Check the connection and try again.')

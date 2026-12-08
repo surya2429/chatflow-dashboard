@@ -907,6 +907,7 @@ function InstagramConnectSection() {
   const [status, setStatus] = useState('loading') // 'loading' | 'connected' | 'disconnected' | 'unreachable'
   const [account, setAccount] = useState(null)
   const [disconnecting, setDisconnecting] = useState(false)
+  const [startFailed, setStartFailed] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -978,14 +979,19 @@ function InstagramConnectSection() {
 
         {(status === 'disconnected' || status === 'unreachable') && (
           <>
-            <button onClick={() => startInstagramOAuth()}
+            <button onClick={() => { setStartFailed(false); startInstagramOAuth().catch(() => setStartFailed(true)) }}
               className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-white text-[13px] font-semibold mt-3"
               style={{ background: 'linear-gradient(135deg,#f9ce34,#ee2a7b,#6228d7)' }}>
               <InstagramIcon size={15}/> Continue with Instagram
             </button>
             {status === 'unreachable' && (
               <p className="text-[10px] text-amber-600 mt-2 flex items-center gap-1">
-                <AlertCircle size={11} className="flex-shrink-0"/> Can't reach the backend to check live status — you can still start the connection.
+                <AlertCircle size={11} className="flex-shrink-0"/> Couldn't check the live status.
+              </p>
+            )}
+            {startFailed && (
+              <p role="alert" className="text-[10px] text-red-600 mt-2 flex items-center gap-1">
+                <AlertCircle size={11} className="flex-shrink-0"/> Couldn't start the connection. Sign in again and retry.
               </p>
             )}
           </>

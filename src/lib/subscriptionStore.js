@@ -24,6 +24,8 @@ export async function refreshSubscription() {
   }
 }
 
+/** Called on every sign-in and sign-out: the next account has its own plan. */
+export const resetSubscription = () => set({ loading: true, error: null, sub: null, config: null, profile: null })
 export const setSubscription = (sub) => set({ sub, error: null })
 export const setProfile = (profile) => set({ profile })
 

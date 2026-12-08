@@ -17,7 +17,8 @@ import { handleAiRequest } from './backend/src/ai/aiAssistant.ts'
 import { createRuntime } from './backend/src/ctwa/runtime.ts'
 import { createCatalogRuntime } from './backend/src/catalog/runtime.ts'
 import { handleGet as handleMediaGet, handleUpload as handleMediaUpload, MAX_UPLOAD_BYTES } from './backend/src/media/media.ts'
-import { bearerToken, publicConfig, signIn, userFromHeader } from './backend/src/auth/clientAuth.ts'
+import { bearerToken, FIRST_CLIENT_ID, publicConfig, SIGN_IN_REQUIRED, signIn, userFromHeader, workspaceOf } from './backend/src/auth/clientAuth.ts'
+import { isPublicBillingRoute } from './backend/src/billing/service.ts'
 import { hashPassword } from './backend/src/billing/admin.ts'
 import { DEMO_USERS } from './src/constants/demoUsers.js'
 
@@ -103,13 +104,26 @@ function readBody(req) {
 }
 
 /* Dev accounts are the demo sign-ins, all of one client. Sessions end when the dev server restarts. */
-const DEV_CLIENT_ID = '00000000-0000-0000-0000-000000000001'
+const DEV_CLIENT_ID = FIRST_CLIENT_ID   // so the dev files' 'default' records are theirs
 const DEV_SESSION_SECRET = randomBytes(32).toString('hex')
 const devClientOf = (bot) => bot.clientId || DEV_CLIENT_ID
 
 async function findDevUser(email) {
   const u = DEMO_USERS.find((d) => d.email.toLowerCase() === email)
   return u ? { email, name: u.name, clientId: DEV_CLIENT_ID, company: u.workspace.name, passwordHash: await hashPassword(u.password) } : null
+}
+
+const devUser = (req) => userFromHeader(findDevUser, DEV_SESSION_SECRET, req.headers.authorization)
+
+/* requireClient for the dev middlewares: the signed-in account, or null after answering 401. */
+async function requireDevClient(req, res) {
+  const user = await devUser(req)
+  if (!user) {
+    res.statusCode = 401
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify(SIGN_IN_REQUIRED))
+  }
+  return user
 }
 
 function devBotsApi() {
@@ -132,8 +146,8 @@ function devBotsApi() {
           const r = await signIn(findDevUser, DEV_SESSION_SECRET, await readBody(req))
           return send(r.status, r.body)
         }
-        const user = await userFromHeader(findDevUser, DEV_SESSION_SECRET, req.headers.authorization)
-        const signInRequired = () => send(401, { error: 'sign_in_required' })
+        const user = await devUser(req)
+        const signInRequired = () => send(401, SIGN_IN_REQUIRED)
 
         // Provisions on first ask, exactly like findOrCreateCurrent() does.
         if (path === '/api/bots/current' && req.method === 'GET') {
@@ -264,8 +278,20 @@ function devBillingApi(env) {
       const timer = setInterval(() => { billing.runDue().catch((e) => console.error('[billing] dunning run failed', e)) }, 60_000)
       timer.unref?.()
       server.httpServer?.on('close', () => clearInterval(timer))
-      server.middlewares.use((req, res, next) => {
+      server.middlewares.use(async (req, res, next) => {
         if (!req.url?.startsWith('/api/billing')) return next()
+        const path = req.url.split('?')[0].replace(/^\/api\/billing/, '') || '/'
+        // Same rule as billing.routes.ts: the workspace comes from the sign-in, never from the request.
+        const token = bearerToken(req.headers.authorization)
+        let workspaceId = ''
+        if (!isPublicBillingRoute(req.method || 'GET', path, token)) {
+          workspaceId = await billing.staffWorkspace(token)
+          if (!workspaceId) {
+            const user = await requireDevClient(req, res)
+            if (!user) return
+            workspaceId = workspaceOf(user.clientId)
+          }
+        }
         const chunks = []
         req.on('data', (c) => chunks.push(c))
         req.on('end', async () => {
@@ -275,11 +301,11 @@ function devBillingApi(env) {
           try {
             const result = await billing.handle({
               method: req.method || 'GET',
-              path: req.url.split('?')[0].replace(/^\/api\/billing/, '') || '/',
+              path,
               body,
               rawBody,
               headers: { 'x-razorpay-signature': req.headers['x-razorpay-signature'], 'x-admin-token': req.headers['x-admin-token'], 'x-usage-key': req.headers['x-usage-key'] },
-              workspaceId: String(req.headers['x-workspace-id'] || 'default'),
+              workspaceId,
               ip: req.socket.remoteAddress,
               userAgent: req.headers['user-agent'],
             })
@@ -311,6 +337,7 @@ function devMetaReportsApi(env) {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         if (!req.url?.startsWith('/api/whatsapp/meta-reports')) return next()
+        if (!await requireDevClient(req, res)) return
         try {
           const query = Object.fromEntries(new URL(req.url, 'http://localhost').searchParams)
           const { status, body } = await metaReportResponse(query, creds)
@@ -339,9 +366,10 @@ function devMessageLinksApi(env) {
     name: 'dev-message-links-api',
     apply: 'serve',
     configureServer(server) {
-      server.middlewares.use((req, res, next) => {
+      server.middlewares.use(async (req, res, next) => {
         const m = req.url?.match(/^\/api\/whatsapp\/message-links(?:\/([^/?]+))?(?:\?.*)?$/)
         if (!m) return next()
+        if (!await requireDevClient(req, res)) return
         const chunks = []
         req.on('data', (c) => chunks.push(c))
         req.on('end', async () => {
@@ -415,9 +443,11 @@ function devAiApi(env) {
     name: 'dev-ai-api',
     apply: 'serve',
     configureServer(server) {
-      server.middlewares.use((req, res, next) => {
+      server.middlewares.use(async (req, res, next) => {
         const m = req.url?.match(/^\/api\/ai\/(settings|run)(?:\?.*)?$/)
         if (!m) return next()
+        const user = await requireDevClient(req, res)
+        if (!user) return
         const chunks = []
         req.on('data', (c) => chunks.push(c))
         req.on('end', async () => {
@@ -425,7 +455,7 @@ function devAiApi(env) {
           try { body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') } catch { /* handler reports it */ }
           res.setHeader('Content-Type', 'application/json')
           try {
-            const r = await handleAiRequest({ method: req.method || 'GET', route: m[1], workspace: req.headers['x-workspace-id'] || 'default', body, ip: req.socket.remoteAddress || 'dev' }, { store, secret, allow })
+            const r = await handleAiRequest({ method: req.method || 'GET', route: m[1], workspace: workspaceOf(user.clientId), body, ip: req.socket.remoteAddress || 'dev' }, { store, secret, allow })
             res.statusCode = r.status; res.end(JSON.stringify(r.body))
           } catch (err) { console.error('[ai]', err); res.statusCode = 500; res.end(JSON.stringify({ error: 'internal_server_error' })) }
         })
@@ -458,9 +488,11 @@ function devCtwaApi(env) {
     name: 'dev-ctwa-api',
     apply: 'serve',
     configureServer(server) {
-      server.middlewares.use((req, res, next) => {
+      server.middlewares.use(async (req, res, next) => {
         const m = req.url?.match(/^\/api\/whatsapp\/ctwa(\/[^?]*)?(?:\?(.*))?$/)
         if (!m) return next()
+        const user = await requireDevClient(req, res)
+        if (!user) return
         const chunks = []
         req.on('data', (c) => chunks.push(c))
         req.on('end', async () => {
@@ -468,7 +500,7 @@ function devCtwaApi(env) {
           try { body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {} } catch { /* validation reports it */ }
           res.setHeader('Content-Type', 'application/json')
           try {
-            const r = await runtime.handle({ method: req.method || 'GET', path: m[1] || '/', query: Object.fromEntries(new URLSearchParams(m[2] || '')), body, workspace: req.headers['x-workspace-id'] || 'default', ip: req.socket.remoteAddress || 'dev' })
+            const r = await runtime.handle({ method: req.method || 'GET', path: m[1] || '/', query: Object.fromEntries(new URLSearchParams(m[2] || '')), body, workspace: workspaceOf(user.clientId), ip: req.socket.remoteAddress || 'dev' })
             res.statusCode = r.status; res.end(JSON.stringify(r.body))
           } catch (err) { console.error('[ctwa]', err); res.statusCode = 500; res.end(JSON.stringify({ error: 'internal_server_error' })) }
         })
@@ -496,9 +528,11 @@ function devCatalogApi(env) {
     name: 'dev-catalog-api',
     apply: 'serve',
     configureServer(server) {
-      server.middlewares.use((req, res, next) => {
+      server.middlewares.use(async (req, res, next) => {
         const m = req.url?.match(/^\/api\/whatsapp\/catalog(\/[^?]*)?(?:\?(.*))?$/)
         if (!m) return next()
+        const user = await requireDevClient(req, res)
+        if (!user) return
         const chunks = []
         req.on('data', (c) => chunks.push(c))
         req.on('end', async () => {
@@ -506,7 +540,7 @@ function devCatalogApi(env) {
           try { body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {} } catch { /* validation reports it */ }
           res.setHeader('Content-Type', 'application/json')
           try {
-            const r = await runtime.handle({ method: req.method || 'GET', path: m[1] || '/', query: Object.fromEntries(new URLSearchParams(m[2] || '')), body, workspace: req.headers['x-workspace-id'] || 'default' })
+            const r = await runtime.handle({ method: req.method || 'GET', path: m[1] || '/', query: Object.fromEntries(new URLSearchParams(m[2] || '')), body, workspace: workspaceOf(user.clientId) })
             res.statusCode = r.status; res.end(JSON.stringify(r.body))
           } catch (err) { console.error('[catalog]', err); res.statusCode = 500; res.end(JSON.stringify({ error: 'internal_server_error' })) }
         })
@@ -529,7 +563,7 @@ function devMediaApi() {
     name: 'dev-media-api',
     apply: 'serve',
     configureServer(server) {
-      server.middlewares.use((req, res, next) => {
+      server.middlewares.use(async (req, res, next) => {
         const m = req.url?.match(/^\/api\/webchat-media(?:\/([^?]+))?(?:\?(.*))?$/)
         if (!m) return next()
         const json = (status, body) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(body)) }
@@ -537,11 +571,16 @@ function devMediaApi() {
           return handleMediaGet(m[1], req.headers.range, store, new URLSearchParams(m[2] || '').get('download') ?? undefined).then((r) => { res.statusCode = r.status; for (const [k, v] of Object.entries(r.headers)) res.setHeader(k, v); res.end(r.body) }, () => { res.statusCode = 500; res.end() })
         }
         if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' })
+        const user = await requireDevClient(req, res)
+        if (!user) return
+        const botRef = new URLSearchParams(m[2] || '').get('bot')
+        const bot = readSequence().bots.find((b) => b.botNumber === botRef)
+        if (!bot || devClientOf(bot) !== user.clientId) return json(403, { error: 'not_your_bot', message: 'Open the widget builder for one of your bots first.' })
         const chunks = []; let size = 0, tooBig = false
         req.on('data', (c) => { size += c.length; if (size > MAX_UPLOAD_BYTES) { tooBig = true; return } chunks.push(c) })
         req.on('end', async () => {
           if (tooBig) return json(413, { error: 'too_large', message: 'That file is too large. Photos can be up to 8 MB, videos up to 40 MB and PDFs up to 15 MB.' })
-          try { const r = await handleMediaUpload(new URLSearchParams(m[2] || '').get('bot'), Buffer.concat(chunks), store); json(r.status, r.body) }
+          try { const r = await handleMediaUpload(botRef, Buffer.concat(chunks), store); json(r.status, r.body) }
           catch (err) { console.error('[media]', err); json(500, { error: 'internal_server_error' }) }
         })
       })

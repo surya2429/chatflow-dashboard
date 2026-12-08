@@ -6,6 +6,8 @@ import { clickRepository } from '../db/repositories/clickRepository.js'
 import { messageRepository } from '../db/repositories/messageRepository.js'
 import { createRateLimiter } from '../leads/poweredByLead.js'
 import { clickIdOf, destinationWithQuery, readTrackedLink, verifyLinkToken } from '../marketing/trackedLink.js'
+import { FIRST_WORKSPACE } from '../auth/clientAuth.js'
+import { clientWorkspace, requireClient } from './auth.routes.js'
 
 export const marketingTrackingRouter = Router()
 
@@ -43,13 +45,14 @@ marketingTrackingRouter.get('/r/:token', async (req: Request, res: Response) => 
 
 /**
  * GET /api/whatsapp/campaigns/:id/engagement — what a marketing campaign earned beyond delivery: replies (people and
- * messages), button taps, link clicks and which API carried the messages. Same open-workspace convention as the other /api routes.
+ * messages), button taps, link clicks and which API carried the messages. Signed-in only; campaigns go out
+ * from the number in the server settings, so they are the first client's.
  */
-marketingTrackingRouter.get('/api/whatsapp/campaigns/:id/engagement', async (req: Request, res: Response) => {
+marketingTrackingRouter.get('/api/whatsapp/campaigns/:id/engagement', requireClient, async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id)
     if (!/^[0-9a-f-]{36}$/i.test(id)) { res.status(400).json({ error: 'invalid_request', message: 'That campaign id is not valid.' }); return }
-    const e = await campaignRepository.engagement(id)
+    const e = clientWorkspace(res) === FIRST_WORKSPACE ? await campaignRepository.engagement(id) : null
     if (!e) { res.status(404).json({ error: 'not_found', message: 'Campaign not found.' }); return }
     const rate = (n: number, of: number) => (of > 0 ? Math.round((n / of) * 1000) / 10 : null)
     res.json({

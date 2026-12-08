@@ -112,8 +112,10 @@ assert.ok(calls.some((c) => c.path === 'me/permissions' && c.method === 'DELETE'
 assert.equal((await call(rt(), 'GET', '/dashboard')).body.mode, 'sample')
 // credentials set in the server settings can't be "disconnected" from the dashboard
 const envRt = rt({ env: { version: 'v20.0', adAccountId: '5', pageId: '7', adsToken: 'x'.repeat(30) } })
-assert.equal((await call(envRt, 'GET', '/connect')).body.source, 'env')
-assert.equal((await call(envRt, 'DELETE', '/connect')).status, 409)
+const asFirst = async (method: string, path: string) => (await envRt.handle({ ...base, workspace: 'default', method, path, body: {} })) as any
+assert.equal((await asFirst('GET', '/connect')).body.source, 'env')
+assert.equal((await asFirst('DELETE', '/connect')).status, 409)
+assert.equal((await call(envRt, 'GET', '/connect')).body.connected, false)   // the server-settings account is the first client's only
 
 // workspaces are separate
 await call(rt(), 'POST', '/connect', { code: 'e'.repeat(40) })
