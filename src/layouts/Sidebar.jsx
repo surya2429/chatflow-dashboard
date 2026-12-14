@@ -7,7 +7,7 @@ import {
   ChevronLeft, ChevronDown, Zap, Plus, Check, Layers,
   Bell, HelpCircle, CreditCard, CheckCheck, X, LogOut,
   User, Building2, Key, UserPlus, ChevronRight, ArrowLeft,
-  Send, Camera, Bot, MessageCircle, Palette, Megaphone, Store,
+  Send, Camera, Bot, MessageCircle, Palette, Megaphone, Store, MessagesSquare,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
@@ -19,7 +19,7 @@ import clsx from 'clsx'
 const ICON_MAP = {
   LayoutDashboard, MessageSquare, Users, Radio, Workflow,
   FileText, ShoppingBag, BarChart2, Puzzle, PhoneCall, Settings, Layers, Globe, ShoppingCart, TicketCheck, Instagram,
-  Send, Camera, Bot, MessageCircle, Palette, Megaphone, Store,
+  Send, Camera, Bot, MessageCircle, Palette, Megaphone, Store, MessagesSquare,
 }
 
 const BADGE_COLORS = {
@@ -363,7 +363,7 @@ export default function Sidebar({ onNavClick }) {
         {/* ── Profile popup (portal: the sidebar would clip it) ── */}
         {showProfile && createPortal(
           <div ref={popupRef}
-            className={clsx('fixed z-[60] bg-white border border-surface-border rounded-xl shadow-modal animate-fade-in overflow-hidden flex flex-col', activeProductId === 'instagram' && 'theme-instagram')}
+            className={clsx('fixed z-[60] bg-white border border-surface-border rounded-xl shadow-modal animate-fade-in overflow-hidden flex flex-col', activeProductId === 'instagram' && 'theme-instagram', activeProductId === 'rcs' && 'theme-rcs')}
             style={{ left: popPos.left, bottom: popPos.bottom, width: 300, maxWidth: 'calc(100vw - 16px)', maxHeight: popPos.maxHeight }}>
 
             {/* ── VIEW: Main menu ── */}

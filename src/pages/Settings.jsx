@@ -8,7 +8,7 @@ import {
   Plus, Trash2, Edit3, Check, X, Copy, Eye, EyeOff, RefreshCw,
   Upload, Download, Search,
   Calendar, CheckCircle2, Activity, Send,
-  UserPlus, Zap, Globe, PauseCircle, GripVertical, Languages, Repeat2, ChevronDown,
+  UserPlus, Zap, Globe, PauseCircle, MessagesSquare, GripVertical, Languages, Repeat2, ChevronDown,
   Building2, Phone, Mail, AlertCircle, Search as SearchIcon, QrCode, MessageCircle, Smartphone,
 } from 'lucide-react'
 import clsx from 'clsx'
@@ -17,6 +17,7 @@ import BillingSection from '../components/billing/BillingSection'
 import WidgetQRSection from '../components/settings/WidgetQRSection'
 import LeadNotificationSettings from '../components/settings/LeadNotificationSettings'
 import BotPauseSettings from '../components/settings/BotPauseSettings'
+import RcsSettings from '../components/settings/RcsSettings'
 
 /* ─── Nav structure ───────────────────────────────────────────────────────── */
 const SECTIONS = [
@@ -36,6 +37,7 @@ const SECTIONS = [
   { id:'custom_fields',  label:'Custom Fields',      icon:List,         group:'Productivity' },
   { id:'auto_reply',     label:'Auto Replies',       icon:Bot,          group:'Productivity' },
   { id:'wa_widget',      label:'Widget & QR Codes',  icon:QrCode,       group:'Channels'     },
+  { id:'rcs_settings',   label:'RCS',                icon:MessagesSquare, group:'Channels'   },
   { id:'api',            label:'API & Webhooks',     icon:Code,         group:'Developer'    },
   { id:'billing',        label:'Billing & Plan',     icon:CreditCard,   group:'Billing'      },
   { id:'security',       label:'Security',           icon:Lock,         group:'Security'     },
@@ -50,8 +52,11 @@ const GROUPS = ['Account','Lead Alerts','Team','Productivity','Channels','Develo
 /* Sections that only make sense for one channel. The workspace-level settings
    (team, roles, billing, security…) are shared by every product. */
 const WHATSAPP_ONLY_SECTIONS = ['whatsapp', 'wa_conversations', 'wa_automation', 'wa_widget', 'wa_bot_pause']
+const RCS_ONLY_SECTIONS = ['rcs_settings']
 const sectionsFor = productId =>
-  productId === 'webchat' ? SECTIONS.filter(s => !WHATSAPP_ONLY_SECTIONS.includes(s.id)) : SECTIONS
+  productId === 'webchat' ? SECTIONS.filter(s => !WHATSAPP_ONLY_SECTIONS.includes(s.id) && !RCS_ONLY_SECTIONS.includes(s.id))
+  : productId === 'rcs' ? SECTIONS.filter(s => !WHATSAPP_ONLY_SECTIONS.includes(s.id))
+  : SECTIONS.filter(s => !RCS_ONLY_SECTIONS.includes(s.id))
 
 /* ─── Bot shared context ──────────────────────────────────────────────────── */
 const BotCtx = createContext(null)
@@ -2698,7 +2703,7 @@ const SECTION_COMPONENTS = {
   sla: SLASection, canned: CannedSection, tags: TagsSection, custom_fields: CustomFieldsSection,
   auto_reply: AutoReplySection, wa_widget: WidgetQRSection, api: APISection, billing: BillingSection,
   security: SecuritySection, audit: AuditSection,
-  language: LanguageSection, wa_conversations: WAConversationsSection, wa_automation: WAAutomationSection, wa_bot_pause: BotPauseSettings,
+  language: LanguageSection, wa_conversations: WAConversationsSection, wa_automation: WAAutomationSection, wa_bot_pause: BotPauseSettings, rcs_settings: RcsSettings,
 }
 
 /* ─── Main Settings Page ──────────────────────────────────────────────────── */

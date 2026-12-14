@@ -24,6 +24,14 @@
     --accent-tint-2: 252 226 238; /* #FCE2EE */
     --accent-mid:    247 175 205; /* #F7AFCD */
   }
+  .theme-rcs {
+    --accent:        13 148 136;  /* #0D9488 — RCS teal */
+    --accent-hover:  15 118 110;  /* #0F766E */
+    --accent-deep:   17 94 89;    /* #115E59 */
+    --accent-tint:   240 253 250; /* #F0FDFA */
+    --accent-tint-2: 204 251 241; /* #CCFBF1 */
+    --accent-mid:    153 246 228; /* #99F6E4 */
+  }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
   body { @apply font-sans bg-surface text-slate-800 antialiased; }

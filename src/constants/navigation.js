@@ -3,6 +3,7 @@ export const PRODUCTS = [
   { id: 'whatsapp',  name: 'WhatsApp',      short: 'WhatsApp',   tagline: 'Business messaging',      icon: 'MessageSquare', color: '#25D366' },
   { id: 'instagram', name: 'Instagram',     short: 'Instagram',  tagline: 'DMs, comments & stories', icon: 'Instagram',     color: '#E1306C' },
   { id: 'webchat',   name: 'Website Chat',  short: 'Web Chat',   tagline: 'Live chat widget',        icon: 'Globe',         color: '#0066ff' },
+  { id: 'rcs',       name: 'RCS',           short: 'RCS',        tagline: 'Rich messages on Android', icon: 'MessagesSquare', color: '#0D9488' },
 ]
 
 /* ─── Per-product nav — Inbox / Contacts / Automation / Analytics etc ──── */
@@ -30,6 +31,13 @@ export const PRODUCT_NAV_ITEMS = {
     { id: 'wc-automation', label: 'Automation',   icon: 'Workflow',      path: '/webchat' },
     { id: 'wc-analytics',  label: 'Analytics',    icon: 'BarChart2',     path: '/webchat/analytics' },
   ],
+  rcs: [
+    { id: 'rcs-inbox',      label: 'Inbox',        icon: 'MessageSquare', path: '/rcs/inbox' },
+    { id: 'rcs-contacts',   label: 'Contacts',     icon: 'Users',         path: '/rcs/contacts' },
+    { id: 'rcs-campaigns',  label: 'Campaigns',    icon: 'Radio',         path: '/rcs/campaigns' },
+    { id: 'rcs-automation', label: 'Automation',   icon: 'Workflow',      path: '/rcs/automation' },
+    { id: 'rcs-analytics',  label: 'Analytics',    icon: 'BarChart2',     path: '/rcs' },
+  ],
 }
 
 /* ─── Always first, above every product's own nav — workspace-level "home" ── */
@@ -49,6 +57,7 @@ export const COMMON_NAV_ITEMS = [
 export const PRODUCT_HIDDEN_COMMON_IDS = {
   instagram: ['voice'],
   webchat: ['voice', 'fb-catalog'],   // the Facebook catalog is WhatsApp shopping, not part of the website chat
+  rcs: ['voice', 'fb-catalog'],
 }
 
 /** Flat list of every nav item across every product — used by role-based access checks that don't care which product is active. */

@@ -97,6 +97,7 @@ Public, and why:
 | `/healthz`, `/readyz` | monitoring |
 | `POST /api/instagram/oauth/callback` | Instagram's redirect; needs a `state` this server signed for a signed-in account |
 | `POST /api/billing/webhook` | called by Razorpay; signed |
+| `POST /api/rcs/webhook/:hookId` | called by Google (RCS); the handshake checks the agent's client token, every event is signed with it, and the path is a secret per agent |
 | `POST /api/billing/usage` | shared key |
 | `/api/billing/admin/*` | the admin console's own login |
 | `POST /api/billing/impersonate/redeem` | needs a ticket from the admin console, valid for 2 minutes |

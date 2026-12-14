@@ -192,3 +192,6 @@ export function toE164(raw: string, defaultCountry = '91'): string | null {
   if (d.length === 11 && d.startsWith('0') && /^[6-9]\d{9}$/.test(d.slice(1))) return `+${defaultCountry}${d.slice(1)}`
   return null
 }
+
+/** What we reply when someone writes STOP, unless the workspace has its own wording. */
+export const DEFAULT_STOP_REPLY = 'You will not get any more messages from us. Reply START to hear from us again.'

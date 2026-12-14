@@ -16,6 +16,7 @@ import { ctwaRouter } from './routes/ctwa.routes.js'
 import { catalogRouter } from './routes/catalog.routes.js'
 import { marketingTrackingRouter } from './routes/marketingTracking.routes.js'
 import { mediaRouter } from './routes/media.routes.js'
+import { rcsRouter } from './routes/rcs.routes.js'
 
 export function createApp(): Express {
   const app = express()
@@ -69,6 +70,7 @@ export function createApp(): Express {
   app.use('/api', aiRouter)
   app.use('/api', ctwaRouter)
   app.use('/api', catalogRouter)
+  app.use('/api', rcsRouter)
   app.use(marketingTrackingRouter)
   app.use(mediaRouter)
 

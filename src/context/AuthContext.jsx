@@ -16,12 +16,14 @@ const ROLE_NAV = {
     'home', 'conversations', 'contacts', 'broadcasting', 'ctwa', 'analytics', 'settings',
     'ig-inbox', 'ig-contacts', 'ig-broadcasts', 'ig-automations', 'ig-analytics',
     'wc-inbox', 'wc-contacts', 'wc-automation', 'wc-analytics',
+    'rcs-inbox', 'rcs-contacts', 'rcs-campaigns', 'rcs-automation', 'rcs-analytics',
     'integrations',
   ],
   agent: [
     'conversations', 'contacts', 'settings',
     'ig-inbox', 'ig-contacts',
     'wc-inbox', 'wc-contacts',
+    'rcs-inbox', 'rcs-contacts',
   ],
 }
 

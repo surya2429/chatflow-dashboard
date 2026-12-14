@@ -5,6 +5,7 @@ import {
   LIMITS, chooseRoute, decodePostback, inStartingHours, isStartWord, isStopWord, neededFeatures, plainText, problems, toAgentMessage, toE164,
   type Card, type Draft, type Suggestion,
 } from '../src/rcs/message.js'
+import { planAudience, sendCount } from '../src/rcs/campaign.js'
 import { envelopeData, handshakeReply, parseEvent, signatureOk } from '../src/rcs/webhook.js'
 import { createRbm, parseServiceAccount, RbmError } from '../src/rcs/client.js'
 
@@ -183,5 +184,19 @@ assert.deepEqual(f.seen[1]!.body, { eventType: 'READ', messageId: 'm-5' }); asse
 f = fake(() => ({ status: 200 })); await make(f.impl).event('+91', 'IS_TYPING'); assert.deepEqual(f.seen[1]!.body, { eventType: 'IS_TYPING' })
 const refused = (async () => new Response('{"error":"invalid_grant"}', { status: 400 })) as typeof fetch
 await assert.rejects(make(refused).token(), /did not accept this key/)
+
+/* ── who a campaign reaches ── */
+const people = [
+  { phone: '9876543210', reach: 'rcs' as const }, { phone: '+91 98765 43210', reach: 'rcs' as const },          // same person twice
+  { phone: '9123456780', reach: 'sms_only' as const }, { phone: '9123456781', reach: 'unknown' as const },
+  { phone: '9123456782', reach: 'rcs' as const, optedOut: true }, { phone: '12345', reach: 'rcs' as const },
+  { phone: '9123456783', reach: 'rcs' as const, promoLast28d: 2 }, { phone: '9123456784', reach: 'rcs' as const, promoLast28d: 1 },
+]
+const promo = { traffic: 'PROMOTION' as const, smsFallback: true, frequencyCap: 2 }
+assert.deepEqual(planAudience(people, promo), { total: 8, send: { rcs: 2, sms: 1, unknown: 1 }, skipped: { optedOut: 1, badNumber: 2, capped: 1, noFallback: 0 } })
+assert.deepEqual(planAudience(people, { ...promo, smsFallback: false }).skipped, { optedOut: 1, badNumber: 2, capped: 1, noFallback: 1 })
+assert.equal(planAudience(people, { ...promo, traffic: 'TRANSACTION' }).skipped.capped, 0, 'the cap is for promotions only')
+assert.equal(planAudience(people, { ...promo, traffic: 'TRANSACTION' }).skipped.optedOut, 1, 'but STOP is always honoured')
+assert.equal(sendCount(planAudience(people, promo)), 4); assert.equal(planAudience([], promo).total, 0)
 
 console.log('rcs: ok')

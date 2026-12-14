@@ -34,6 +34,11 @@ import WebChatAppearance from './pages/WebChatAppearance'
 import Shopify from './pages/Shopify'
 import FacebookCatalog from './pages/FacebookCatalog'
 import InstagramAutomations from './pages/InstagramAutomations'
+import RcsInbox from './pages/RcsInbox'
+import RcsContacts from './pages/RcsContacts'
+import RcsCampaigns from './pages/RcsCampaigns'
+import RcsAutomation from './pages/RcsAutomation'
+import RcsAnalytics from './pages/RcsAnalytics'
 import InstagramAnalytics from './pages/InstagramAnalytics'
 import InstagramInbox from './pages/InstagramInbox'
 import InstagramContacts from './pages/InstagramContacts'
@@ -143,6 +148,11 @@ function AppRoutes() {
                       <Route path="instagram/contacts" element={<InstagramContacts />} />
                       <Route path="instagram/broadcasts" element={<InstagramBroadcasts />} />
                       <Route path="instagram/automations" element={<InstagramAutomations />} />
+                      <Route path="rcs" element={<RcsAnalytics />} />
+                      <Route path="rcs/inbox" element={<RcsInbox />} />
+                      <Route path="rcs/contacts" element={<RcsContacts />} />
+                      <Route path="rcs/campaigns" element={<RcsCampaigns />} />
+                      <Route path="rcs/automation" element={<RcsAutomation />} />
                       <Route path="installation" element={<Installation />} />
                       <Route path="channels" element={<ConnectWhatsApp />} />
                       <Route path="settings" element={<Settings />} />

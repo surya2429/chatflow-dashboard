@@ -10,6 +10,7 @@ import clsx from 'clsx'
 import Select from '../components/Select'
 import { useApp } from '../context/AppContext'
 import { startInstagramOAuth, INSTAGRAM_OAUTH_SCOPES } from '../utils/instagramOAuth'
+import RcsConnect from '../components/rcs/RcsConnect'
 import { apiGet, apiPost } from '../utils/api'
 import { useBotId, isBotIdLoaded } from '../constants/webchat'
 import { buildLandingUrl, buildLocalLandingUrl, slugifyBotName, WIDGET_CFG_STORAGE_KEY } from './WebChatAppearance'
@@ -1501,6 +1502,16 @@ export default function Installation() {
       <div className="space-y-5 animate-fade-in">
         <div className="bg-white border border-surface-border rounded-xl p-4">
           <InstagramConnectSection />
+        </div>
+      </div>
+    )
+  }
+
+  if (activeProductId === 'rcs') {
+    return (
+      <div className="space-y-5 animate-fade-in">
+        <div className="bg-white border border-surface-border rounded-xl p-4">
+          <RcsConnect />
         </div>
       </div>
     )

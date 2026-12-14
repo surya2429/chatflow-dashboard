@@ -33,7 +33,7 @@ export default function MainLayout() {
   useEffect(() => { closeMobileMenu() }, [pathname])
 
   return (
-    <div className={clsx('flex h-screen overflow-hidden bg-surface', activeProductId === 'instagram' && 'theme-instagram')}>
+    <div className={clsx('flex h-screen overflow-hidden bg-surface', activeProductId === 'instagram' && 'theme-instagram', activeProductId === 'rcs' && 'theme-rcs')}>
 
       {/* Mobile overlay backdrop */}
       {mobileMenuOpen && (
