@@ -5,6 +5,7 @@ import { startMarketingWorker } from './queues/workers/marketingWorker.js'
 import { startPriorityWorker } from './queues/workers/priorityWorker.js'
 import { startStatusUpdateWorker } from './queues/workers/statusUpdateWorker.js'
 import { startInboundMessageWorker } from './queues/workers/inboundMessageWorker.js'
+import { startRcsCampaignWorker } from './queues/workers/rcsCampaignWorker.js'
 import { sessionService } from './services/sessionService.js'
 
 /**
@@ -19,6 +20,7 @@ const workers = [
   startPriorityWorker(),
   startStatusUpdateWorker(),
   startInboundMessageWorker(),
+  startRcsCampaignWorker(),
 ]
 
 logger.info({ workerCount: workers.length }, 'Queue workers started')

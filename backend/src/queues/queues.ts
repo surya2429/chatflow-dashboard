@@ -1,6 +1,6 @@
 import { Queue } from 'bullmq'
 import { redis } from '../redis/client.js'
-import type { InboundMessageJob, MarketingSendJob, PrioritySendJob, StatusUpdateJob } from './jobTypes.js'
+import type { InboundMessageJob, MarketingSendJob, PrioritySendJob, RcsCampaignJob, StatusUpdateJob } from './jobTypes.js'
 
 /**
  * Four queues, two purposes:
@@ -54,11 +54,18 @@ export const inboundMessageQueue = new Queue<InboundMessageJob>('inbound-message
   },
 })
 
+/** One job per RCS campaign: the whole send, paced and resumable.  */
+export const rcsCampaignQueue = new Queue<RcsCampaignJob>('rcs-campaign', {
+  ...connection,
+  defaultJobOptions: { attempts: 5, backoff: { type: 'exponential', delay: 5_000 }, removeOnComplete: { age: 3600 }, removeOnFail: { age: 7 * 24 * 3600 } },
+})
+
 export async function closeAllQueues(): Promise<void> {
   await Promise.all([
     marketingQueue.close(),
     priorityQueue.close(),
     statusUpdateQueue.close(),
     inboundMessageQueue.close(),
+    rcsCampaignQueue.close(),
   ])
 }

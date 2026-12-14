@@ -2,21 +2,20 @@ import { randomBytes } from 'node:crypto'
 import { Router, type Response } from 'express'
 import { z } from 'zod'
 import { decryptKey, encryptKey } from '../ai/aiAssistant.js'
-import { env } from '../config/env.js'
 import { logger } from '../config/logger.js'
 import { rcsRepository, type RcsAgentRow } from '../db/repositories/rcsRepository.js'
 import { createRateLimiter } from '../leads/poweredByLead.js'
 import { createRbm, parseServiceAccount, RbmError } from '../rcs/client.js'
-import { DEFAULT_STOP_REPLY, isStopWord, toAgentMessage, toE164 } from '../rcs/message.js'
+import { toE164 } from '../rcs/message.js'
+import { rcsSecret, rcsService } from '../rcs/runtime.js'
 import { envelopeData, handshakeReply, parseEvent, signatureOk } from '../rcs/webhook.js'
 import { clientWorkspace, requireClient } from './auth.routes.js'
 
 export const rcsRouter = Router()
 
-const secret = () => env.CONNECTIONS_SECRET ?? env.AI_SETTINGS_SECRET
+const secret = rcsSecret
 const allowTest = createRateLimiter(5, 60_000)   // test messages per workspace per minute: each one goes to a real phone
 
-const rbmFor = (a: RcsAgentRow) => createRbm({ agentId: a.agent_id, region: a.region, account: parseServiceAccount(decryptKey(a.key_enc, secret()!)) })
 const view = (a: RcsAgentRow) => ({
   connected: true, agentId: a.agent_id, region: a.region, clientEmail: a.client_email, launchState: a.launch_state,
   webhookPath: `/api/rcs/webhook/${a.hook_id}`, webhookVerified: a.webhook_verified_at !== null, connectedAt: a.connected_at,
@@ -70,21 +69,11 @@ rcsRouter.post('/rcs/test-message', requireClient, async (req, res) => {
   if (!phone) { res.status(400).json({ error: 'invalid_phone', message: 'That is not a phone number. Use 10 digits, or +91 followed by the number.' }); return }
   if (!allowTest(workspace)) { res.status(429).json({ error: 'rate_limited', message: 'Too many test messages. Wait a minute and try again.' }); return }
   try {
-    const agent = await rcsRepository.getAgent(workspace)
-    if (!agent) { res.status(409).json({ error: 'not_connected', message: 'Connect your RCS agent first.' }); return }
-    if (await rcsRepository.isOptedOut(workspace, phone)) { res.status(409).json({ error: 'opted_out', message: 'This person wrote STOP, so they cannot be messaged.' }); return }
-    const rbm = rbmFor(agent)
-    const reach = await rbm.capabilities(phone)
-    if (!reach.reachable) { res.json({ sent: false, reachable: false, message: 'This phone cannot get RCS right now (no RCS on the phone, RCS switched off, or the agent is not launched and the phone is not an invited tester).' }); return }
-    const sent = await rbm.send(phone, toAgentMessage({ kind: 'text', text: 'This is a test message. Your RCS agent is connected.', suggestions: [] }, { traffic: 'TRANSACTION' }))
-    res.json({ sent: sent.result === 'sent', reachable: true, messageId: sent.messageId })
-  } catch (err) {
-    if (err instanceof RbmError) {
-      const message = err.status === 403 ? 'Google refused: invite this phone as a tester in the RCS console (Devices), and accept the invite on the phone.' : err.message
-      res.status(502).json({ error: 'google_refused', message }); return
-    }
-    logger.error({ err }, 'RCS test message failed'); res.status(500).json({ error: 'internal_server_error' })
-  }
+    const r = await rcsService.send(workspace, phone, { kind: 'text', text: 'This is a test message. Your RCS agent is connected.', suggestions: [] }, { source: 'test', traffic: 'TRANSACTION' })
+    if (r.ok) { res.json({ sent: true, reachable: true, messageId: r.message.message_id }); return }
+    if (r.reason === 'no_rcs') { res.json({ sent: false, reachable: false, message: r.detail }); return }
+    res.status(r.reason === 'refused' ? 502 : 409).json({ error: r.reason === 'refused' ? 'google_refused' : r.reason, message: r.detail })
+  } catch (err) { logger.error({ err }, 'RCS test message failed'); res.status(500).json({ error: 'internal_server_error' }) }
 })
 
 /**
@@ -115,19 +104,15 @@ rcsRouter.post('/rcs/webhook/:hookId', async (req, res) => {
     const ev = parseEvent(json, type)
     if (ev.kind === 'ignored') { res.sendStatus(200); return }
 
+    const ws = agent.workspace_id
     const phone = 'phone' in ev ? ev.phone : ''
-    if (!(await rcsRepository.recordEvent(agent.workspace_id, ev.id, ev.kind, phone, json))) { res.sendStatus(200); return }   // already seen
-
-    if (ev.kind === 'launch') await rcsRepository.setLaunchState(agent.workspace_id, ev.state)
-    else if (ev.kind === 'unsubscribe') await rcsRepository.setOptOut(agent.workspace_id, phone, true)
-    else if (ev.kind === 'subscribe') await rcsRepository.setOptOut(agent.workspace_id, phone, false)
-    else if (ev.kind === 'message' && isStopWord(ev.text)) {
-      await rcsRepository.setOptOut(agent.workspace_id, phone, true)
-      // The confirmation is the last message they get. Best effort: a failed reply must not undo the opt-out.
-      rbmFor(agent).send(phone, toAgentMessage({ kind: 'text', text: DEFAULT_STOP_REPLY, suggestions: [] }, { traffic: 'ACKNOWLEDGEMENT' }))
-        .catch((err) => logger.warn({ err }, 'RCS STOP confirmation failed'))
-    }
+    if (ev.kind === 'launch') await rcsRepository.setLaunchState(ws, ev.state)
+    // Saved before answering (idempotent: a retried event changes nothing twice), so a crash here makes Google retry instead of losing it.
+    const followUp = await rcsService.onEvent(ws, ev)
+    await rcsRepository.recordEvent(ws, ev.id, ev.kind, phone, json)   // audit trail
     res.sendStatus(200)
+    // Replies and the STOP confirmation are sends to Google: done after the answer, which Google wants within 5 seconds.
+    if (followUp) await followUp().catch((err) => logger.warn({ err }, 'RCS follow-up failed'))
   } catch (err) {
     logger.error({ err }, 'RCS webhook failed')
     res.sendStatus(500)   // not 200: Google retries, and the event is not lost

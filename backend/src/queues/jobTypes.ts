@@ -48,3 +48,9 @@ export interface InboundMessageJob {
   interactive?: Record<string, unknown> | undefined
   raw: Record<string, unknown>
 }
+
+/** Send an RCS campaign to everyone still pending (see rcs/service.ts runCampaign). */
+export interface RcsCampaignJob {
+  workspace: string
+  campaignId: string
+}
