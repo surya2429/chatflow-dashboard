@@ -23,18 +23,19 @@ const hourLabel = (h) => `${String(h % 24).padStart(2, '0')}:00`
 
 export default function RcsSettings() {
   const { activeBotId } = useApp()
-  const [s, save] = useRcsSettings(activeBotId)
+  const [s, save, info] = useRcsSettings(activeBotId)
   const [stop, setStop] = useState(null)       // the STOP text while it is being edited
   const [cap, setCap] = useState(null)
   return (
     <div className="space-y-4" key={activeBotId}>
-      <div><h2 className="text-[15px] font-bold text-slate-900">RCS</h2><p className="section-sub">How RCS messages behave. Saved in this browser for now.</p></div>
-      <div className="card px-4">
+      <div><h2 className="text-[15px] font-bold text-slate-900">RCS</h2><p className="section-sub">How RCS messages behave. Saved on the server and applied to every message you send.</p></div>
+      {info.error && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11.5px] text-amber-800">{info.error}</p>}
+      <div className="card px-4" aria-busy={info.loading}>
         <Row title="Brand name" desc="Shown on the phone previews while you build messages. The name customers see comes from your RCS agent in Google's console.">
           <input aria-label="Brand name" className="input-sm w-48" defaultValue={s.brandName} key={s.brandName} onBlur={(e) => save({ brandName: e.target.value })}/>
         </Row>
-        <Row title="Send an SMS to phones without RCS" desc="Not every phone can get RCS. With this on, those people get the plain-text version of your message by SMS, using your SMS provider.">
-          <Switch on={s.smsFallback} onChange={(v) => save({ smsFallback: v })} label="SMS fallback"/>
+        <Row title="Send an SMS to phones without RCS" desc={info.smsAvailable ? 'Not every phone can get RCS. With this on, those people get the plain-text version of your message by SMS, using your SMS provider.' : 'Not available yet: no SMS provider is connected to this account, so phones without RCS are left out of campaigns.'}>
+          <Switch on={s.smsFallback && info.smsAvailable} onChange={(v) => info.smsAvailable && save({ smsFallback: v })} label="SMS fallback"/>
         </Row>
         <Row title="Respect Google's starting hours" desc="In India, Google allows a business to start a chat only between the hours below. Replies to a customer who wrote to you are not limited.">
           <Switch on={s.startHoursOn} onChange={(v) => save({ startHoursOn: v })} label="Starting hours"/>

@@ -133,7 +133,7 @@ rcsDataRouter.get('/rcs/campaigns', wrap('campaigns', async (_req, res, ws) => {
 async function launch(res: Response, ws: string, id: string, scheduleAt: string | null) {
   if (!launchLimit(ws)) return fail(res, 429, 'rate_limited', 'Too many sends started. Wait a minute.')
   const r = await service.launch(ws, id, scheduleAt ? new Date(scheduleAt) : null)
-  if (!r.ok) return fail(res, 409, r.reason, LAUNCH_REFUSALS[r.reason])
+  if (!r.ok) { res.status(409).json({ error: r.reason, message: LAUNCH_REFUSALS[r.reason], id }); return }   // the id lets the screen retry on the saved draft instead of making a second one
   res.json({ ok: true, runAt: r.runAt, sendTo: r.sendTo })
 }
 

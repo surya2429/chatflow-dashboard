@@ -46,7 +46,7 @@ export const messageView = (m: MessageRow) => ({
 })
 export const contactView = (c: ContactRow) => ({
   phone: c.phone, name: c.name, tags: c.tags, reach: c.reach, reachCheckedAt: c.reach_checked_at, status: c.status, unread: c.unread,
-  lastPreview: c.last_preview, lastMessageAt: c.last_message_at, optedOut: c.opted_out, promoLast28d: c.promo_28d,
+  lastPreview: c.last_preview, lastMessageAt: c.last_message_at, lastInboundAt: c.last_inbound_at, optedOut: c.opted_out, promoLast28d: c.promo_28d,
 })
 
 export function createRcsService(deps: Deps) {

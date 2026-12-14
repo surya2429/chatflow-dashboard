@@ -37,7 +37,7 @@ Two Node processes, scaled independently:
 
 - **`src/server.ts`** — HTTP only. Webhook ingestion + health checks. Keep
   this fast and stateless; it never touches Meta's send APIs directly.
-- **`src/worker.ts`** — all four BullMQ workers. Scale replicas up during a
+- **`src/worker.ts`** — all five BullMQ workers (the fifth sends RCS campaigns from the `rcs-campaign` queue). Scale replicas up during a
   large campaign send, down at rest.
 
 ## Local setup
@@ -98,6 +98,8 @@ Public, and why:
 | `POST /api/instagram/oauth/callback` | Instagram's redirect; needs a `state` this server signed for a signed-in account |
 | `POST /api/billing/webhook` | called by Razorpay; signed |
 | `POST /api/rcs/webhook/:hookId` | called by Google (RCS); the handshake checks the agent's client token, every event is signed with it, and the path is a secret per agent |
+
+RCS needs migrations 020 and 021, Redis (live updates to the dashboard are fanned out over pub/sub), and the worker running for campaigns. No SMS provider is wired in, so the "SMS fallback" is off and the dashboard says so. Try the dashboard without Google: `npx tsx scripts/rcsDev.harness.ts` in `backend/`, then start Vite with `RCS_API_PROXY=http://127.0.0.1:8787`.
 | `POST /api/billing/usage` | shared key |
 | `/api/billing/admin/*` | the admin console's own login |
 | `POST /api/billing/impersonate/redeem` | needs a ticket from the admin console, valid for 2 minutes |

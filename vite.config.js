@@ -595,5 +595,6 @@ export default defineConfig(({ mode }) => ({
   // resolves `localhost` to 127.0.0.1 — most browsers, curl, the in-app preview
   // pane — cannot connect and the page just never loads. `host: true` binds
   // every interface, IPv4 included.
-  server: { host: true },
+  // RCS_API_PROXY=http://127.0.0.1:8787 sends /api/rcs to a real RCS API (e.g. backend/scripts/rcsDev.harness.ts) instead of nothing.
+  server: { host: true, ...(process.env.RCS_API_PROXY && { proxy: { '/api/rcs': { target: process.env.RCS_API_PROXY, changeOrigin: true } } }) },
 }))
